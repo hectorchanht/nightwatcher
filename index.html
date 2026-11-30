@@ -925,5 +925,75 @@ refreshUI();
 showBanner("玉降守夜",t("titleSub"));
 requestAnimationFrame(frame);
 </script>
+
+<!-- DAWN TESTER UNLOCK (canon: TESTER UNLOCK CODE, DAWN222) -->
+<style>
+.dawn-redeem{display:flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;min-width:0;margin:8px auto;padding:7px 9px;border:1px solid rgba(160,140,90,.45);border-radius:10px;background:rgba(20,18,12,.55);font-size:12px;line-height:1.35;box-sizing:border-box}
+.dawn-redeem .dr-label{font-weight:700;letter-spacing:.04em;opacity:.85;white-space:nowrap}
+.dawn-redeem input{flex:1 1 110px;min-width:0;max-width:190px;padding:6px 8px;border-radius:7px;border:1px solid rgba(160,140,90,.5);background:rgba(0,0,0,.35);color:inherit;font-size:12px;text-transform:uppercase}
+.dawn-redeem button{flex:0 0 auto;padding:6px 10px;border-radius:7px;border:1px solid rgba(160,140,90,.6);background:rgba(120,95,40,.35);color:inherit;font-size:12px;cursor:pointer;min-height:32px}
+.dawn-redeem .dr-msg{flex:1 1 100%;min-width:0;word-break:break-word;opacity:.95}
+.dawn-redeem .dr-msg.ok{color:#9fe08a}.dawn-redeem .dr-msg.bad{color:#ff9d8a}
+.dawn-redeem .dr-state{opacity:.85;white-space:nowrap}
+</style>
+<script>
+(function(){
+"use strict";
+var FLAG="dawn-tester-unlock", LANGKEY="yu-jiang-lang";
+var S={
+ zh:{label:"兌換碼",btn:"兌換",ph:"輸入兌換碼",ok:"✓ 測試解鎖已開啟 — 付費面已切換為測試購買",bad:"✗ 兌換碼無效",on:"測試解鎖：開啟中",clear:"清除測試解鎖",cleared:"已清除測試解鎖",testBuy:"測試購買"},
+ en:{label:"Redeem code",btn:"Redeem",ph:"Enter code",ok:"✓ Tester unlock on — paid surfaces now use Test purchase",bad:"✗ Invalid code",on:"Tester unlock: ON",clear:"Clear tester unlock",cleared:"Tester unlock cleared",testBuy:"Test purchase"},
+ ja:{label:"交換コード",btn:"交換",ph:"コードを入力",ok:"✓ テスト解錠オン — 有料面はテスト購入に切替",bad:"✗ コードが無効です",on:"テスト解錠：オン",clear:"テスト解錠を解除",cleared:"テスト解錠を解除しました",testBuy:"テスト購入"},
+ ko:{label:"교환 코드",btn:"교환",ph:"코드 입력",ok:"✓ 테스터 잠금 해제됨 — 유료 화면이 테스트 구매로 전환",bad:"✗ 코드가 올바르지 않습니다",on:"테스터 해제: 켜짐",clear:"테스터 해제 지우기",cleared:"테스터 해제를 지웠습니다",testBuy:"테스트 구매"}
+};
+function curLang(){try{var v=localStorage.getItem(LANGKEY)||"";if(v.indexOf("en")===0)return"en";if(v.indexOf("ja")===0)return"ja";if(v.indexOf("ko")===0)return"ko";if(v)return"zh";}catch(e){}var h=(document.documentElement.lang||"").toLowerCase();if(h.indexOf("en")===0)return"en";if(h.indexOf("ja")===0)return"ja";if(h.indexOf("ko")===0)return"ko";return"zh";}
+function unlocked(){try{return !!localStorage.getItem(FLAG);}catch(e){return false;}}
+window.dawnTesterUnlocked=unlocked;
+function fire(){try{document.dispatchEvent(new CustomEvent("dawn-tester-change",{detail:{unlocked:unlocked()}}));}catch(e){}}
+function scanPacks(){var t=S[curLang()];document.querySelectorAll("[data-pack-buy]").forEach(function(b){if(b.getAttribute("data-dawn-orig")===null)b.setAttribute("data-dawn-orig",b.textContent);if(unlocked()){b.textContent=t.testBuy;b.setAttribute("data-dawn-tester","1");}else{b.textContent=b.getAttribute("data-dawn-orig");b.removeAttribute("data-dawn-tester");}});}
+var box=null,msgEl=null,lastLang=null;
+function render(msg,kind){
+ var t=S[curLang()];lastLang=curLang();if(!box)return;
+ box.innerHTML="";
+ var lab=document.createElement("span");lab.className="dr-label";lab.textContent=t.label;box.appendChild(lab);
+ if(unlocked()){
+   var st=document.createElement("span");st.className="dr-state";st.textContent=t.on;box.appendChild(st);
+   var cl=document.createElement("button");cl.type="button";cl.id="dawnRedeemClear";cl.textContent=t.clear;
+   cl.addEventListener("click",function(){try{localStorage.removeItem(FLAG);}catch(e){}fire();render(S[curLang()].cleared,"ok");scanPacks();});
+   box.appendChild(cl);
+ }else{
+   var inp=document.createElement("input");inp.id="dawnRedeemInput";inp.type="text";inp.placeholder=t.ph;inp.autocomplete="off";inp.setAttribute("aria-label",t.label);
+   inp.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();go();}});
+   box.appendChild(inp);
+   var btn=document.createElement("button");btn.type="button";btn.id="dawnRedeemBtn";btn.textContent=t.btn;
+   btn.addEventListener("click",go);box.appendChild(btn);
+   function go(){var v=(inp.value||"").trim().toUpperCase();if(v==="DAWN222"){try{localStorage.setItem(FLAG,"1");}catch(e){}fire();render(S[curLang()].ok,"ok");scanPacks();}else{render(S[curLang()].bad,"bad");}}
+ }
+ if(msg){msgEl=document.createElement("span");msgEl.className="dr-msg "+(kind||"");msgEl.id="dawnRedeemMsg";msgEl.textContent=msg;box.appendChild(msgEl);}
+}
+function mount(){
+ if(box)return true;
+ var after=null;
+ var dl=document.querySelector("[data-lang]");
+ if(dl){after=dl.closest(".langbar,.langseg,.langs,.langrow")||dl.parentElement;}
+ if(!after){var sel=document.getElementById("langSel");if(sel)after=sel;}
+ if(!after){var lb=document.querySelector(".langBtn");if(lb)after=lb.closest(".ctrls")||lb.parentElement;}
+ if(!after){after=document.querySelector("header,.topstrip,.head,.topbar");}
+ try{var gd=0;while(after&&after.parentElement&&gd<4){var ps=getComputedStyle(after.parentElement);if((ps.display==="flex"||ps.display==="inline-flex")&&ps.flexDirection.indexOf("row")===0){after=after.parentElement;gd++;}else break;}}catch(e){}
+ box=document.createElement("div");box.className="dawn-redeem";box.id="dawnRedeem";
+ if(after&&after.parentNode){after.parentNode.insertBefore(box,after.nextSibling);}
+ else{box.style.position="fixed";box.style.left="8px";box.style.bottom="8px";box.style.zIndex="9999";box.style.maxWidth="calc(100vw - 16px)";document.body.appendChild(box);}
+ render();scanPacks();
+ try{new MutationObserver(function(){scanPacks();}).observe(document.body,{childList:true,subtree:true});}catch(e){}
+ setInterval(function(){if(curLang()!==lastLang)render();},800);
+ return true;
+}
+if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",function(){mount();});
+else mount();
+setTimeout(mount,600);setTimeout(mount,1800);
+})();
+</script>
+<!-- /DAWN TESTER UNLOCK -->
+
 </body>
 </html>
