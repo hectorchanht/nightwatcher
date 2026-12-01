@@ -4,27 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
-<link rel="icon" href="/favicon.ico" sizes="any" />
-<link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
-<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
-<link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-<link rel="manifest" href="/manifest.webmanifest" />
-<meta name="theme-color" content="#000000" />
+<link rel="icon" href="data:,">
 <title>玉降守夜</title>
-<meta name="description" content="玉降系列塔防遊戲 — 築塔守夜，擋住一波又一波夜襲。免費即玩｜繁中・English・日本語・한국어" />
-<meta property="og:title" content="守夜 Night Watcher｜玉降 JadeFall" />
-<meta property="og:description" content="玉降系列塔防遊戲 — 築塔守夜，擋住一波又一波夜襲。免費即玩｜繁中・English・日本語・한국어" />
-<meta property="og:type" content="website" />
-<meta property="og:url" content="https://nightwatcher.dawnstudio.app/" />
-<meta property="og:site_name" content="Dawn Studio" />
-<meta property="og:image" content="https://nightwatcher.dawnstudio.app/og.png" />
-<meta property="og:image:width" content="1200" />
-<meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="守夜 Night Watcher logo" />
-<meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="守夜 Night Watcher｜玉降 JadeFall" />
-<meta name="twitter:description" content="玉降系列塔防遊戲 — 築塔守夜，擋住一波又一波夜襲。免費即玩｜繁中・English・日本語・한국어" />
-<meta name="twitter:image" content="https://nightwatcher.dawnstudio.app/og.png" />
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <style>
@@ -106,6 +87,10 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit
 .mon{display:flex;align-items:center;gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:6px 9px;font-size:12.5px;font-weight:700}
 .mon .mg{width:26px;height:26px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:900;flex:none}
 .mon small{color:var(--ink2);font-weight:500}
+/* Analytics opt-out — one slim settings row, same panel language */
+.setrow{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 10px;margin-top:5px;font-size:13px;font-weight:700}
+.setrow label{display:flex;align-items:center;gap:8px;cursor:pointer;min-height:36px}
+.setrow input{width:18px;height:18px;accent-color:var(--jade);flex:none;margin:0;cursor:pointer}
 /* Overlay + dawn reward ceremony */
 .overlay{position:fixed;inset:0;background:rgba(5,9,7,.78);display:none;align-items:center;justify-content:center;padding:20px;z-index:20}
 .overlay.show{display:flex}
@@ -216,6 +201,10 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;object-fit
     <div class="monrow" id="wavePreview"></div>
   </div>
 
+  <div class="setrow">
+    <label for="anOpt"><input type="checkbox" id="anOpt" checked><span data-i="anopt">分享匿名遊玩數據</span></label>
+  </div>
+
   <p class="foot" id="howto"></p>
 </div>
 
@@ -315,10 +304,10 @@ var I={
 };
 /* Placement-mode, ceremony and transition strings (all four languages) */
 var I2={
-  zh:{placeHint:"放置中：移動手指/游標睇射程，撳空格即起塔",cantPlace:"呢格放唔到",skip:"跳過",rewardT:"天光獎勵",earned:"今夜所得",hunt:"討伐賞",gateLeft:"營火門餘血",bossBounty:"八岐大蛇討伐賞",titleSub:"揀塔起陣，守到天光",lastwave:"最後一波"},
-  en:{placeHint:"Placing: move to preview the range, tap a tile to build",cantPlace:"Can't build here",skip:"Skip",rewardT:"Dawn Rewards",earned:"Earned tonight",hunt:"Hunt rewards",gateLeft:"Gate HP left",bossBounty:"Orochi bounty",titleSub:"Raise your towers, hold till dawn",lastwave:"Final wave"},
-  ja:{placeHint:"配置中：射程を見て、空きマスをタップで建設",cantPlace:"ここには置けない",skip:"スキップ",rewardT:"夜明けの報酬",earned:"今夜の獲得",hunt:"討伐報酬",gateLeft:"門の残り体力",bossBounty:"八岐大蛇討伐報酬",titleSub:"塔を建て、夜明けまで守れ",lastwave:"最後の波"},
-  ko:{placeHint:"배치 중: 사거리를 보고 빈 칸을 탭해 건설",cantPlace:"여기엔 지을 수 없어요",skip:"건너뛰기",rewardT:"새벽 보상",earned:"오늘 밤 획득",hunt:"사냥 보상",gateLeft:"남은 문 체력",bossBounty:"오로치 토벌 보상",titleSub:"타워를 세우고 새벽까지 지켜라",lastwave:"마지막 웨이브"}
+  zh:{placeHint:"放置中：移動手指/游標睇射程，撳空格即起塔",cantPlace:"呢格放唔到",skip:"跳過",rewardT:"天光獎勵",earned:"今夜所得",hunt:"討伐賞",gateLeft:"營火門餘血",bossBounty:"八岐大蛇討伐賞",titleSub:"揀塔起陣，守到天光",lastwave:"最後一波",anopt:"分享匿名遊玩數據"},
+  en:{placeHint:"Placing: move to preview the range, tap a tile to build",cantPlace:"Can't build here",skip:"Skip",rewardT:"Dawn Rewards",earned:"Earned tonight",hunt:"Hunt rewards",gateLeft:"Gate HP left",bossBounty:"Orochi bounty",titleSub:"Raise your towers, hold till dawn",lastwave:"Final wave",anopt:"Share anonymous play data"},
+  ja:{placeHint:"配置中：射程を見て、空きマスをタップで建設",cantPlace:"ここには置けない",skip:"スキップ",rewardT:"夜明けの報酬",earned:"今夜の獲得",hunt:"討伐報酬",gateLeft:"門の残り体力",bossBounty:"八岐大蛇討伐報酬",titleSub:"塔を建て、夜明けまで守れ",lastwave:"最後の波",anopt:"匿名プレイデータを共有"},
+  ko:{placeHint:"배치 중: 사거리를 보고 빈 칸을 탭해 건설",cantPlace:"여기엔 지을 수 없어요",skip:"건너뛰기",rewardT:"새벽 보상",earned:"오늘 밤 획득",hunt:"사냥 보상",gateLeft:"남은 문 체력",bossBounty:"오로치 토벌 보상",titleSub:"타워를 세우고 새벽까지 지켜라",lastwave:"마지막 웨이브",anopt:"익명 플레이 데이터 공유"}
 };
 Object.keys(I2).forEach(function(l){Object.keys(I2[l]).forEach(function(k){I[l][k]=I2[l][k];});});
 var LANGS=["zh","en","ja","ko"],LANG_KEY="yu-jiang-lang";
@@ -334,6 +323,8 @@ function newState(){return{jade:START_JADE,gate:GATE_HP,wave:0,phase:"build",tow
   spawnQ:[],spawnT:0,selType:"arrow",selTower:null,placeMode:true,hover:{inside:false,c:-1,r:-1,x:0,y:0},pending:null,
   speed:1,paused:false,kills:0,leaks:0,shake:0,time:0,over:false,emberT:0,gateFlash:0,earnKill:0,earnBonus:0,bossBounty:0};}
 S=newState();
+/* Analytics run bookkeeping (C2) — flags live outside S so reset() never re-fires one-time milestones */
+var anNightStart=0,anFirstTower=false,anFirstUpgrade=false;
 
 /* ============ AUDIO (procedural, tiny) ============ */
 var AC=null;
@@ -442,6 +433,8 @@ function startWave(){
   if(S.phase!=="build"||S.over)return;
   ensureAudio();
   S.wave++;S.phase="wave";S.spawnQ=[];
+  if(S.wave===1){anNightStart=Date.now();window.DA&&DA.track("run_start",{mode:"night_5"});}
+  if(S.wave===5)window.DA&&DA.track("milestone",{milestone_id:"boss_wave"});
   var w=WAVES[S.wave-1];
   w.groups.forEach(function(g){for(var i=0;i<g[1];i++)S.spawnQ.push({type:g[0],gap:g[2],mult:w.mult});});
   S.spawnT=0.4;beep(520,0.09,"square",0.05);refreshUI();
@@ -481,7 +474,7 @@ function impactFX(m,pr,primary){
   }
 }
 function killMon(m){
-  var base=MONS[m.type];S.jade+=base.reward;S.kills++;S.earnKill+=base.reward;if(m.boss)S.bossBounty=base.reward;
+  var base=MONS[m.type];S.jade+=base.reward;S.kills++;S.earnKill+=base.reward;if(m.boss){S.bossBounty=base.reward;window.DA&&DA.track("milestone",{milestone_id:"orochi_kill"});}
   S.dying.push({x:m.x,y:m.y,type:m.type,boss:m.boss,t:0,dur:m.boss?0.7:0.45,seed:m.seed||0});
   burst(m.x,m.y,EL[base.el].color,m.boss?30:10);
   addText(m.x,m.y-16,EL[base.el].sfx+" +"+base.reward+t("cost"),EL[base.el].color,m.boss?24:15);
@@ -505,6 +498,14 @@ function applyGateHit(fx){
 }
 function endGame(win){
   S.over=true;S.phase=win?"done":"lost";
+  if(window.DA){
+    if(win){DA.track("milestone",{milestone_id:"dawn_win"});if(S.leaks===0)DA.track("milestone",{milestone_id:"flawless_win"});}
+    var anDur=anNightStart?Math.round((Date.now()-anNightStart)/1000):0;
+    var anBucket=anDur<60?"<60":anDur<300?"60-300":anDur<900?"300-900":">900";
+    DA.track("run_end",{result:win?"win":"lose",duration_s:anBucket});
+    if(!win)DA.track("fail_point",{fail_context:"wave_"+S.wave});
+    DA.track("screen_view",{screen:"game_over"});
+  }
   $("ovEmoji").textContent=win?"🌅":"🌑";
   $("ovTitle").textContent=win?t("winT"):t("loseT");
   $("ovText").textContent=win?t("winP"):t("loseP");
@@ -580,7 +581,10 @@ function update(dt){
       var bonus=WAVE_BONUS(S.wave);S.jade+=bonus;S.earnBonus+=bonus;
       addText(W/2,40,"+"+bonus+t("cost")+" "+t("bonus"),"#ffd34d",17);
       if(S.wave>=5){endGame(true);return;}
-      S.phase="build";refreshUI();
+      S.phase="build";
+      if(S.wave===1)window.DA&&DA.track("milestone",{milestone_id:"wave_1_clear"});
+      else if(S.wave===3)window.DA&&DA.track("milestone",{milestone_id:"wave_3_clear"});
+      refreshUI();
     }
   }
   // gate-strike animations tick; damage lands mid-lunge
@@ -825,6 +829,7 @@ function canvasPos(e){
 }
 function buildTowerAt(c,r){
   var tw=TOWERS[S.selType],cc=cellC(c,r);
+  if(!anFirstTower){anFirstTower=true;window.DA&&DA.track("milestone",{milestone_id:"first_tower"});}
   S.jade-=tw.cost;
   S.towers.push({type:S.selType,x:cc.x,y:cc.y,lv:1,cd:0,target:null,muzzle:0,recoil:0});
   S.selTower=S.towers[S.towers.length-1];S.placeMode=false;S.pending=null;
@@ -873,7 +878,7 @@ $("pauseBtn").addEventListener("click",function(){S.paused=!S.paused;this.textCo
 $("resetBtn").addEventListener("click",reset);
 $("againBtn").addEventListener("click",reset);
 $("closeSelBtn").addEventListener("click",function(){S.selTower=null;refreshUI();});
-$("upBtn").addEventListener("click",function(){var tw=S.selTower;if(!tw||tw.lv>=3)return;var c=Math.round(TOWERS[tw.type].cost*UPG_COST[tw.lv]);if(S.jade<c)return;S.jade-=c;tw.lv++;burst(tw.x,tw.y,"#ffd34d",14);beep(880,0.08,"square",0.05);refreshUI();});
+$("upBtn").addEventListener("click",function(){var tw=S.selTower;if(!tw||tw.lv>=3)return;var c=Math.round(TOWERS[tw.type].cost*UPG_COST[tw.lv]);if(S.jade<c)return;S.jade-=c;tw.lv++;if(tw.lv===2&&!anFirstUpgrade){anFirstUpgrade=true;window.DA&&DA.track("milestone",{milestone_id:"first_upgrade"});}burst(tw.x,tw.y,"#ffd34d",14);beep(880,0.08,"square",0.05);refreshUI();});
 $("sellBtn").addEventListener("click",function(){var tw=S.selTower;if(!tw)return;S.jade+=Math.floor(invested(tw)*0.7);S.towers.splice(S.towers.indexOf(tw),1);S.selTower=null;beep(440,0.06,"square",0.04);refreshUI();});
 function applyLang(){
   document.documentElement.lang=lang==="zh"?"zh-Hant":lang;
@@ -887,8 +892,11 @@ function setLang(l){
   lang=l;
   try{localStorage.setItem(LANG_KEY,l);}catch(e){}
   applyLang();refreshUI();
+  window.DA&&DA.track("lang_change",{to_lang:l});
 }
 $("langSel").addEventListener("change",function(){ensureAudio();setLang(this.value);});
+(function(){var cb=$("anOpt");if(!cb)return;try{cb.checked=localStorage.getItem("dawn-analytics-off")!=="1";}catch(e){cb.checked=true;}
+cb.addEventListener("change",function(){if(window.DA)DA.setOptOut(!cb.checked);});})();
 $("waveToggle").addEventListener("click",function(){
   var box=$("waveBox"),open=box.classList.toggle("open");
   this.setAttribute("aria-expanded",open?"true":"false");ensureAudio();beep(open?600:420,0.04,"square",0.025);
@@ -950,7 +958,7 @@ function curLang(){try{var v=localStorage.getItem(LANGKEY)||"";if(v.indexOf("en"
 function unlocked(){try{return !!localStorage.getItem(FLAG);}catch(e){return false;}}
 window.dawnTesterUnlocked=unlocked;
 function fire(){try{document.dispatchEvent(new CustomEvent("dawn-tester-change",{detail:{unlocked:unlocked()}}));}catch(e){}}
-function scanPacks(){var t=S[curLang()];document.querySelectorAll("[data-pack-buy]").forEach(function(b){if(b.getAttribute("data-dawn-orig")===null)b.setAttribute("data-dawn-orig",b.textContent);if(unlocked()){b.textContent=t.testBuy;b.setAttribute("data-dawn-tester","1");}else{b.textContent=b.getAttribute("data-dawn-orig");b.removeAttribute("data-dawn-tester");}});}
+function scanPacks(){var t=S[curLang()];document.querySelectorAll("[data-pack-buy]").forEach(function(b){if(b.getAttribute("data-dawn-orig")===null)b.setAttribute("data-dawn-orig",b.textContent);if(unlocked()){if(b.textContent!==t.testBuy)b.textContent=t.testBuy;b.setAttribute("data-dawn-tester","1");}else{var orig=b.getAttribute("data-dawn-orig");if(orig!==null&&b.textContent!==orig)b.textContent=orig;b.removeAttribute("data-dawn-tester");}});}
 var box=null,msgEl=null,lastLang=null;
 function render(msg,kind){
  var t=S[curLang()];lastLang=curLang();if(!box)return;
@@ -995,5 +1003,210 @@ setTimeout(mount,600);setTimeout(mount,1800);
 </script>
 <!-- /DAWN TESTER UNLOCK -->
 
+<script>
+/* Dawn Game Analytics — shared fleet module (SINGLE SOURCE, do not fork per game).
+ * Standard: ~/workspace/dawn-game-analytics-standard.md (v1)
+ * Design: hand-rolled PostHog capture-API client. No autocapture, no session
+ * recording, no person profiles, no cookies. Anonymous UUID only.
+ * If PH_KEY is empty the module is a silent no-op (games must never break
+ * because analytics is unconfigured or blocked).
+ *
+ * Usage per product (inline this file, then):
+ *   DA.init({ game: 'nighthunt', version: 'nighthunt-v6-...' });
+ *   DA.track('milestone', { milestone_id: 'first_kill' });
+ * The `game` property is the fleet-wide PRODUCT SLUG carrier (historical name,
+ * kept so games/apps/sites share one field — do not rename). Apps and sites
+ * pass type: DA.init({ game: 'openmusic', type: 'app', version: '...' });
+ * type is 'game' (default) | 'app' | 'site', emitted as `product_type`.
+ * Settings opt-out toggle must call DA.setOptOut(true/false).
+ */
+(function () {
+  'use strict';
+
+  /* ===== CONFIG — the ONLY lines that change per rollout ===== */
+  var PH_KEY = 'phc_Dn2EebGR8eVrLKfQwArtfwxE4cUKQq2NPhwMRph4LqUf'; // PostHog project API key (public client key, phc_...). Empty = inert. Filled 2026-11-30 (Default project 657661, US cloud).
+  var PH_HOST = 'https://us.i.posthog.com'; // Confirm region at key pickup: US cloud = us.i.posthog.com, EU cloud = eu.i.posthog.com.
+  /* ============================================================ */
+
+  var LS_ANON = 'dawn-anon-id';
+  var LS_OFF = 'dawn-analytics-off';
+  var LS_LAST = 'dawn-last-visit';
+
+  var state = {
+    inited: false,
+    enabled: false,
+    game: '',
+    type: 'game',
+    version: '',
+    sessionId: '',
+    startedAt: 0,
+    anonId: '',
+    isReturning: false,
+    queue: [],
+    timer: null
+  };
+
+  function lsGet(k) { try { return window.localStorage.getItem(k); } catch (e) { return null; } }
+  function lsSet(k, v) { try { window.localStorage.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { window.localStorage.removeItem(k); } catch (e) {} }
+
+  function uuid() {
+    if (window.crypto && crypto.randomUUID) return crypto.randomUUID();
+    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+      var r = (Math.random() * 16) | 0, v = c === 'x' ? r : (r & 0x3) | 0x8;
+      return v.toString(16);
+    });
+  }
+
+  function optedOut() {
+    if (lsGet(LS_OFF) === '1') return true;
+    try { if (navigator.doNotTrack === '1' || window.doNotTrack === '1') return true; } catch (e) {}
+    return false;
+  }
+
+  function platform() {
+    var w = window.innerWidth || 0;
+    if (w <= 640) return 'mobile';
+    if (w <= 1024) return 'tablet';
+    return 'desktop';
+  }
+
+  function bucket(sec) {
+    if (sec < 60) return '<60';
+    if (sec < 300) return '60-300';
+    if (sec < 900) return '300-900';
+    return '>900';
+  }
+
+  function baseProps() {
+    return {
+      game: state.game,
+      product_type: state.type,
+      game_version: state.version,
+      lang: (document.documentElement && document.documentElement.lang) || '',
+      session_id: state.sessionId,
+      is_returning: state.isReturning,
+      platform: platform(),
+      $lib: 'dawn-analytics',
+      $lib_version: '1.1.0'
+    };
+  }
+
+  function send(events) {
+    if (!events.length) return;
+    var payload = JSON.stringify({
+      api_key: PH_KEY,
+      batch: events.map(function (e) {
+        return {
+          event: e.event,
+          distinct_id: state.anonId,
+          properties: e.properties,
+          timestamp: e.timestamp
+        };
+      })
+    });
+    var url = PH_HOST + '/batch/';
+    try {
+      if (navigator.sendBeacon) {
+        var blob = new Blob([payload], { type: 'application/json' });
+        if (navigator.sendBeacon(url, blob)) return;
+      }
+    } catch (e) {}
+    try {
+      fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function flush() {
+    if (!state.enabled || !state.queue.length) return;
+    var evts = state.queue.slice();
+    state.queue.length = 0;
+    send(evts);
+  }
+
+  function track(event, props) {
+    if (!state.inited) return;
+    if (optedOut()) { state.enabled = false; return; }
+    if (!state.enabled) return;
+    var p = baseProps();
+    if (props) for (var k in props) if (Object.prototype.hasOwnProperty.call(props, k)) p[k] = props[k];
+    state.queue.push({ event: event, properties: p, timestamp: new Date().toISOString() });
+    if (state.queue.length >= 10) flush();
+  }
+
+  function init(opts) {
+    if (state.inited) return;
+    state.inited = true;
+    opts = opts || {};
+    state.game = opts.game || '';
+    state.type = opts.type || 'game';
+    state.version = opts.version || '';
+    if (!PH_KEY) return; // inert until key is configured
+    if (optedOut()) return;
+
+    var prev = lsGet(LS_ANON);
+    state.isReturning = !!prev;
+    state.anonId = prev || uuid();
+    if (!prev) lsSet(LS_ANON, state.anonId);
+
+    var last = parseInt(lsGet(LS_LAST) || '0', 10);
+    var now = Date.now();
+    lsSet(LS_LAST, String(now));
+
+    state.sessionId = uuid();
+    state.startedAt = now;
+    state.enabled = true;
+
+    track('session_start', {});
+    if (state.isReturning && last) {
+      var days = Math.floor((now - last) / 86400000);
+      track('return_visit', { days_since_last: days });
+    }
+
+    state.timer = setInterval(flush, 5000);
+
+    function endSession() {
+      if (!state.enabled) return;
+      state.enabled = false;
+      var dur = Math.round((Date.now() - state.startedAt) / 1000);
+      var p = baseProps();
+      p.duration_bucket = bucket(dur);
+      state.queue.push({ event: 'session_end', properties: p, timestamp: new Date().toISOString() });
+      flush();
+    }
+    window.addEventListener('pagehide', endSession);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'hidden') flush();
+    });
+  }
+
+  function setOptOut(off) {
+    if (off) {
+      track('analytics_optout', {}); // last event before shutdown, if enabled
+      flush();
+      state.enabled = false;
+      lsSet(LS_OFF, '1');
+      lsDel(LS_ANON);
+      if (state.timer) clearInterval(state.timer);
+    } else {
+      lsDel(LS_OFF);
+      // Takes effect next session start (init already ran); flag for games to re-init on reload.
+    }
+  }
+
+  window.DA = {
+    init: init,
+    track: track,
+    setOptOut: setOptOut,
+    flush: flush,
+    _state: state // exposed for probes/tests only
+  };
+})();
+
+</script>
+<script>
+if(window.DA){DA.init({game:'nightwatcher',version:'nightwatcher-c2-20261130'});DA.track('screen_view',{screen:'battle'});}
+</script>
+<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b378318d057440a7a6bae24ecde52416"}'></script>
 </body>
 </html>
