@@ -7,6 +7,13 @@
  *   monsters drawn as glyphs (no text labels), 3 towers + a wave = zero upgrade sheets,
  *   an explicit tap on a placed tower opens it as a bottom sheet clear of the board centre,
  *   first wave playable from load with no blocking pop-up, saga map + ?stage= gate.
+ * GAME FOCUS LOCK + difficulty doctrine (2026-12-07):
+ *   (i) the shared lock toggle sits in a top corner of the board, >=44px hit / >=22px icon, and its icon swaps on tap;
+ *   (ii) while locked, touch drags / wheel / scroll calls do not move the page or shift the board;
+ *   (iii) a round (wave) start sets it locked; nothing (banner, toast) appears over the board mid-round and the
+ *        board does not move between load and the first wave (late-injected blocks stay off the battle face);
+ *   (iv) picking 地獄 (top difficulty) changes the live stage's numbers (campfire HP, opening jade, monster HP).
+ * DAWN_LIB_DIR=<dawn-studio>/lib serves https://dawnstudio.app/lib/* from a local checkout (test a lib before it ships).
  */
 "use strict";
 const { spawn } = require("child_process"), http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
@@ -33,10 +40,11 @@ async function cdp(port) {
   const ws = new WebSocket(list.find(t => t.type === "page").webSocketDebuggerUrl);
   await new Promise(r => ws.addEventListener("open", r, { once: true }));
   let id = 0; const pend = new Map(), logs = [];
-  ws.addEventListener("message", ev => { const m = JSON.parse(ev.data); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === "Runtime.exceptionThrown") logs.push("exception: " + m.params.exceptionDetails.text + " " + ((m.params.exceptionDetails.exception || {}).description || "")); else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") logs.push("console.error: " + m.params.args.map(a => a.value || a.description).join(" ")); });
+  const hooks = {};
+  ws.addEventListener("message", ev => { const m = JSON.parse(ev.data); if (m.method && hooks[m.method]) hooks[m.method](m.params); if (m.id && pend.has(m.id)) { pend.get(m.id)(m); pend.delete(m.id); } else if (m.method === "Runtime.exceptionThrown") logs.push("exception: " + m.params.exceptionDetails.text + " " + ((m.params.exceptionDetails.exception || {}).description || "")); else if (m.method === "Runtime.consoleAPICalled" && m.params.type === "error") logs.push("console.error: " + m.params.args.map(a => a.value || a.description).join(" ")); });
   const send = (method, params = {}) => new Promise((res, rej) => { const n = ++id; const tm = setTimeout(() => rej(new Error("timeout " + method)), 15000); pend.set(n, m => { clearTimeout(tm); m.error ? rej(new Error(method + ": " + m.error.message)) : res(m.result); }); ws.send(JSON.stringify({ id: n, method, params })); });
   const ev = async expr => { const r = await send("Runtime.evaluate", { expression: expr, returnByValue: true, awaitPromise: true }); if (r.exceptionDetails) throw new Error(expr.slice(0, 60) + " -> " + (r.exceptionDetails.exception || {}).description); return r.result.value; };
-  return { send, ev, logs, close: () => ws.close() };
+  return { send, ev, logs, hooks, close: () => ws.close() };
 }
 
 async function tap(c, x, y) {
@@ -45,6 +53,14 @@ async function tap(c, x, y) {
   await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
   await sleep(80);
 }
+
+async function swipe(c, x, y, dy) {
+  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
+  for (let i = 1; i <= 6; i++) { await c.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x, y: y + dy * i / 6 }] }); await sleep(16); }
+  await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(80);
+}
+const RECT = "(()=>{const f=document.getElementById('boardFrame').getBoundingClientRect();return {t:Math.round(f.top*10)/10,l:Math.round(f.left*10)/10,w:Math.round(f.width),h:Math.round(f.height),sy:scrollY,sx:scrollX,vv:(window.visualViewport||{}).offsetTop||0,st:document.scrollingElement.scrollTop}})()";
+const LOCKQ = "(()=>{const b=document.querySelector('#boardFrame > .dawn-lock-toggle');if(!b)return null;const r=b.getBoundingClientRect(),f=document.getElementById('boardFrame').getBoundingClientRect(),i=b.querySelector('svg').getBoundingClientRect();return {w:r.width,h:r.height,iw:i.width,ih:i.height,state:b.getAttribute('data-state'),pressed:b.getAttribute('aria-pressed'),icon:b.querySelector('svg').getAttribute('data-state'),label:b.getAttribute('aria-label'),dTop:r.top-f.top,dRight:f.right-r.right,x:r.left+r.width/2,y:r.top+r.height/2,api:__nw.lock.locked()}})()";
 
 async function run(c, base, vw, vh) {
   const tag = `${vw}x${vh}`;
@@ -56,7 +72,39 @@ async function run(c, base, vw, vh) {
   await c.send("Page.navigate", { url: base });
   for (let i = 0; i < 60; i++) { await sleep(200); if (await c.ev("!!(window.__nw&&(window.__nw.libError||window.__nw.game&&window.__nw.game()))")) break; }
   if (await c.ev("!!(window.__nw&&window.__nw.libError)")) { fail(`${tag}: shared libs failed to load`); return; }
+  const r0 = await c.ev(RECT);
   await sleep(2400); // title banner fades
+  const r1 = await c.ev(RECT);
+  (JSON.stringify(r0) === JSON.stringify(r1) ? ok : fail)(`${tag}: board did not move between load and 2.4s (late-injected blocks stay off the battle face) ${JSON.stringify(r0)} -> ${JSON.stringify(r1)}`);
+
+  // (i) the lock toggle: top corner of the board, >=44px hit, >=22px icon, icon swaps on tap
+  const k0 = await c.ev(LOCKQ);
+  if (!k0) fail(`${tag}: GAME FOCUS LOCK toggle missing on the board`);
+  else {
+    (k0.w >= 44 && k0.h >= 44 && k0.iw >= 22 && k0.ih >= 22 ? ok : fail)(`${tag}: lock toggle ${k0.w}x${k0.h}px hit, icon ${k0.iw}x${k0.ih}px (>=44 / >=22)`);
+    (k0.dTop <= 8 && k0.dRight <= 8 ? ok : fail)(`${tag}: lock toggle in the board's top-right corner (top +${k0.dTop}, right +${k0.dRight})`);
+    if (k0.state !== "unlocked" || k0.icon !== "unlocked" || k0.pressed !== "false" || k0.api) fail(`${tag}: before the first wave the lock should read unlocked (${JSON.stringify(k0)})`);
+    await tap(c, k0.x, k0.y);
+    const k1 = await c.ev(LOCKQ);
+    (k1.state === "locked" && k1.icon === "locked" && k1.pressed === "true" && k1.api && k1.label !== k0.label ? ok : fail)(`${tag}: one tap locks — icon ${k0.icon} -> ${k1.icon}, aria-pressed ${k1.pressed}, label "${k1.label}"`);
+    if (await c.ev("__nw.game().towers.length")) fail(`${tag}: tapping the lock built a tower underneath it`);
+    // (ii) while locked the surface does not scroll / shift (placement off so a drag aims nothing)
+    await c.ev("__nw.view.placeMode=false;1");
+    const before = await c.ev(RECT);
+    await swipe(c, k0.x - 80, before.t + before.h / 2, -220);
+    await swipe(c, k0.x - 80, before.t + 40, 260);
+    await c.send("Input.dispatchMouseEvent", { type: "mouseWheel", x: k0.x - 80, y: before.t + before.h / 2, deltaX: 0, deltaY: 600 });
+    await c.ev("window.scrollTo(0,300);document.scrollingElement.scrollTop=300;document.body.scrollTop=300;1"); await sleep(150);
+    const afterL = await c.ev(RECT);
+    (JSON.stringify(before) === JSON.stringify(afterL) && afterL.sy === 0 && afterL.st === 0 ? ok : fail)(`${tag}: locked — drags, wheel and scroll calls leave the board put ${JSON.stringify(before)} -> ${JSON.stringify(afterL)}`);
+    const pinned = await c.ev("({cls:document.documentElement.classList.contains('dawn-focus-locked'),ov:getComputedStyle(document.body).overscrollBehaviorY})");
+    if (!pinned.cls || pinned.ov !== "none") fail(`${tag}: locked page not pinned (${JSON.stringify(pinned)})`);
+    await c.ev("__nw.view.placeMode=true;1");
+    await tap(c, k0.x, k0.y);
+    const k2 = await c.ev(LOCKQ);
+    (k2.state === "unlocked" && k2.icon === "unlocked" && !k2.api ? ok : fail)(`${tag}: second tap unlocks — icon back to ${k2.icon}`);
+    if (await c.ev("__nw.game().towers.length")) fail(`${tag}: drags or lock taps built a tower`);
+  }
 
   const L = await c.ev(`(()=>{const f=document.getElementById('boardFrame').getBoundingClientRect(),G=__nw.game();
     const vis=id=>{const e=document.getElementById(id);if(!e)return false;const r=e.getBoundingClientRect();return !!(e.offsetParent)&&r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight};
@@ -82,7 +130,16 @@ async function run(c, base, vw, vh) {
   // start wave: one tap on the start button (load -> wave = 1 tap)
   const sb = await c.ev("(()=>{const r=document.getElementById('startBtn').getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()");
   await tap(c, sb.x, sb.y);
+  // (iii) round start auto-locks, and nothing lands over the board mid-round
+  await sleep(250);
+  const rs = await c.ev(`(()=>{const q=${LOCKQ};return {lock:q,phase:__nw.game().phase,banner:document.getElementById('boardBanner').classList.contains('show'),toast:document.getElementById('toast').classList.contains('show')}})()`);
+  (rs.lock && rs.lock.state === "locked" && rs.lock.icon === "locked" && rs.lock.api ? ok : fail)(`${tag}: round start sets the lock — button shows ${rs.lock && rs.lock.icon} (phase ${rs.phase})`);
+  (!rs.banner && !rs.toast ? ok : fail)(`${tag}: wave start puts no banner/toast over the board (banner ${rs.banner}, toast ${rs.toast})`);
+  const rw0 = await c.ev(RECT);
   await sleep(4500);
+  const rw1 = await c.ev(RECT);
+  if (JSON.stringify(rw0) !== JSON.stringify(rw1)) fail(`${tag}: board moved mid-round ${JSON.stringify(rw0)} -> ${JSON.stringify(rw1)}`);
+  if (await c.ev("document.getElementById('boardBanner').classList.contains('show')||document.getElementById('toast').classList.contains('show')")) fail(`${tag}: banner/toast over the board mid-round`);
   const mid = await c.ev("({opens:__nw.cardOpens,sheet:!document.getElementById('towerSheet').hidden,phase:__nw.game().phase,mons:__nw.game().mons.map(m=>m.type),overlays:[...document.querySelectorAll('.overlay.show')].map(o=>o.id)})");
   if (mid.phase !== "wave" && mid.phase !== "build") fail(`${tag}: wave did not start (${mid.phase})`);
   (mid.opens === 0 && !mid.sheet ? ok : fail)(`${tag}: 3 towers + start wave -> upgrade sheet auto-opened ${mid.opens} times (must be 0)`);
@@ -122,7 +179,32 @@ async function run(c, base, vw, vh) {
   try {
     c = await cdp(port);
     await c.send("Page.enable"); await c.send("Runtime.enable");
+    if (process.env.DAWN_LIB_DIR) { // serve the shared libs from a local checkout
+      c.hooks["Fetch.requestPaused"] = async p => {
+        const rel = p.request.url.replace(/^https:\/\/dawnstudio\.app\/lib\//, "").split("?")[0], f = path.resolve(process.env.DAWN_LIB_DIR, rel);
+        if (fs.existsSync(f)) await c.send("Fetch.fulfillRequest", { requestId: p.requestId, responseCode: 200, responseHeaders: [{ name: "content-type", value: "application/javascript" }, { name: "access-control-allow-origin", value: "*" }], body: fs.readFileSync(f).toString("base64") });
+        else await c.send("Fetch.continueRequest", { requestId: p.requestId });
+      };
+      await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://dawnstudio.app/lib/*" }] });
+      ok("shared libs served from " + process.env.DAWN_LIB_DIR);
+    }
     for (const [w, h] of [[360, 740], [390, 844]]) await run(c, url, w, h);
+    // (iv) difficulty: pick 地獄 from the menu before the first wave -> the live stage carries the hell numbers
+    await c.send("Page.navigate", { url }); await sleep(2500);
+    const base0 = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,btns:[...document.querySelectorAll('#diffSaga .diffbtn')].map(b=>b.textContent)}})()");
+    await c.ev("document.getElementById('menuBtn').click()"); await sleep(200);
+    const hb = await c.ev("(()=>{const b=document.querySelector('#diffMenu .diffbtn[data-mode=hell]');if(!b)return null;const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,txt:b.textContent}})()");
+    if (!hb) fail("difficulty selector missing from the menu");
+    else {
+      await tap(c, hb.x, hb.y);
+      const hell = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),st:G.st.mode,gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,chip:document.getElementById('stageChip').dataset.mode,pressed:document.querySelector('#diffMenu .diffbtn[data-mode=hell]').getAttribute('aria-pressed'),saved:localStorage.getItem('nightwatcher-difficulty')}})()");
+      (hell.st === "hell" && hell.gate < base0.gate && hell.jade < base0.jade && hell.hp > base0.hp && hell.speed > 1 && hell.chip === "hell" && hell.pressed === "true" && hell.saved === "hell" ? ok : fail)(
+        `difficulty: tapping "${hb.txt}" -> campfire ${base0.gate}->${hell.gate}, jade ${base0.jade}->${hell.jade}, wave-1 HP x${base0.hp}->x${hell.hp}, speed x${hell.speed}, chip ${hell.chip}, saved ${hell.saved}`);
+      if (hb.h < 44) fail(`difficulty button ${hb.h}px tall (<44)`);
+      if (base0.btns.length !== 3) fail(`saga screen difficulty picker shows ${base0.btns.length} tiers`);
+      if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, "menu-difficulty.png"), Buffer.from(sh.data, "base64")); }
+      await c.ev("document.getElementById('menuCloseBtn').click();localStorage.removeItem('nightwatcher-difficulty');1");
+    }
     // saga + ?stage= gate (stage 5 locked for a fresh player)
     await c.send("Page.navigate", { url: url + (url.includes("?") ? "&" : "?") + "stage=5" }); await sleep(2500);
     const g = await c.ev("({n:__nw.stage(),q:location.search})");

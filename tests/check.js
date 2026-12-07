@@ -114,6 +114,35 @@ function bot(E, st, mode) {
   const late = casual.slice(10).filter(c => !c.won || c.stars < 3).length;
   if (late < 4) fail(`casual play keeps 3 stars on ${10 - late}/10 of stages 11-20 — no climb`);
   ok("bot run (smart/casual) " + rows.join(" "));
+
+  // 4. player-chosen difficulty: the top tier changes the named numbers and really is harder
+  const H = E.MODES.hell, W0 = E.MODES[E.DEFAULT_MODE];
+  if (!E.MODES.hell || !/地獄/.test(H.names.zh)) fail("top difficulty 地獄 (hell) missing");
+  if (E.MODE_ORDER[E.MODE_ORDER.length - 1] !== "hell") fail("hell is not the top tier in MODE_ORDER");
+  if (!(H.hp > 1 && H.speed > 1 && H.gateHp < W0.gateHp && H.jade < 1)) fail(`hell numbers not harder than ${E.DEFAULT_MODE}: ${JSON.stringify(H)}`);
+  for (const n of [1, 7, 10, 20, 137]) {
+    const w = E.stage(n), d = E.stage(n, E.DEFAULT_MODE), h = E.stage(n, "hell"), r = E.stage(n, "rest");
+    if (JSON.stringify(w) !== JSON.stringify(d)) fail(`stage ${n}: stage(n) differs from stage(n, "${E.DEFAULT_MODE}") — default mode drifted`);
+    if (h.gateHp !== H.gateHp || w.gateHp !== W0.gateHp) fail(`stage ${n}: hell gate ${h.gateHp} (want ${H.gateHp})`);
+    if (h.speedMul !== H.speed || (w.speedMul || 1) !== 1) fail(`stage ${n}: hell speed ${h.speedMul} (want ${H.speed})`);
+    if (h.startJade >= w.startJade) fail(`stage ${n}: hell opening jade ${h.startJade} not below ${w.startJade}`);
+    h.waves.forEach((wv, i) => { if (Math.abs(wv.hpMul - w.waves[i].hpMul * H.hp) > 0.02) fail(`stage ${n} wave ${i + 1}: hell hpMul ${wv.hpMul} != ${w.waves[i].hpMul}x${H.hp}`); });
+    if (JSON.stringify(h.waves.map(x => x.groups)) !== JSON.stringify(w.waves.map(x => x.groups))) fail(`stage ${n}: difficulty changed the wave roster (it must only change numbers)`);
+    if (r.gateHp <= w.gateHp || r.startJade <= w.startJade) fail(`stage ${n}: rest is not gentler`);
+    // a monster on hell really walks faster in the engine
+    const gw = E.createGame(w), gh = E.createGame(h); gw.startWave(); gh.startWave();
+    for (let i = 0; i < 60; i++) { gw.step(1 / 30); gh.step(1 / 30); }
+    if (gw.mons.length && gh.mons.length && !(gh.mons[0].dist > gw.mons[0].dist * 1.15)) fail(`stage ${n}: hell monster not faster (${gh.mons[0].dist.toFixed(2)} vs ${gw.mons[0].dist.toFixed(2)})`);
+    if (gw.mons.length && gh.mons.length && !(gh.mons[0].maxhp > gw.mons[0].maxhp)) fail(`stage ${n}: hell monster HP ${gh.mons[0].maxhp} not above ${gw.mons[0].maxhp}`);
+  }
+  let hellStars = 0, watchStars = 0, hellLoss = 0, restLoss = 0;
+  for (let n = 1; n <= E.PLAYABLE; n++) {
+    const w = bot(E, E.stage(n), "smart"), h = bot(E, E.stage(n, "hell"), "smart"), r = bot(E, E.stage(n, "rest"), "smart");
+    watchStars += w.stars; hellStars += h.stars; if (!h.won) hellLoss++; if (!r.won) restLoss++;
+  }
+  if (restLoss) fail(`rest: greedy bot lost ${restLoss} stage(s) — the gentle tier is not gentle`);
+  if (!(hellStars < watchStars && hellLoss >= 3)) fail(`hell is not a real top tier: bot stars ${hellStars} vs ${watchStars}, losses ${hellLoss}/20 (want >=3)`);
+  ok(`difficulty: hell = HP x${H.hp}, speed x${H.speed}, campfire ${H.gateHp}, jade x${H.jade}; greedy bot ${watchStars}★ on ${E.DEFAULT_MODE} vs ${hellStars}★ / ${hellLoss} losses on 地獄, rest never lost`);
   if (fails) { console.log(`check: ${fails} failure(s)`); process.exit(1); }
   console.log("check ok");
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });

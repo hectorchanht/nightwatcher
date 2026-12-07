@@ -55,8 +55,19 @@
   }
   function size(n) { return n <= 100 ? [16, 11] : [17, 12]; }
 
-  function stage(n) {
-    var M = Map_();
+  /* ---------- player-chosen difficulty (doctrine 2026-12-07: a real top tier, player-adjustable) ----------
+   * Applied on top of the stage curve. Each tier changes concrete numbers: monster HP, monster speed,
+   * campfire (gate) HP and the opening jade. 守夜 is the shipped balance (the bot gates run on it). */
+  var MODES = {
+    rest:  { hp: 0.75, speed: 0.9,  gateHp: 30, jade: 1.2,  names: { zh: "安眠", en: "Restful", ja: "安眠", ko: "안면" } },
+    watch: { hp: 1,    speed: 1,    gateHp: GATE_HP, jade: 1,    names: { zh: "守夜", en: "Watch", ja: "夜番", ko: "야경" } },
+    hell:  { hp: 1.7,  speed: 1.25, gateHp: 10, jade: 0.85, names: { zh: "地獄", en: "Inferno", ja: "地獄", ko: "지옥" } }
+  };
+  var MODE_ORDER = ["rest", "watch", "hell"], DEFAULT_MODE = "watch";
+  function modeOf(id) { return MODES[id] ? id : DEFAULT_MODE; }
+
+  function stage(n, modeId) {
+    var M = Map_(), mode = modeOf(modeId), MD = MODES[mode];
     n = Math.max(1, Math.min(MAX_STAGE, n | 0));
     var rng = M.rng((n * 2654435761) ^ 0x5eed), sz = size(n), cols = sz[0], rows = sz[1];
     var avail = TEMPLATE_AT.filter(function (t) { return t[0] <= n; }), intro = null;
@@ -108,10 +119,11 @@
         groups.push([m, count, Math.max(0.32, 0.95 / MONS[m].speed - (gi ? 0.05 : 0))]);
       });
       if (boss) groups.push([boss, 1, 0.5]);
-      waves.push({ groups: groups, hpMul: Math.round(hpMul * 100) / 100 });
+      waves.push({ groups: groups, hpMul: Math.round(hpMul * MD.hp * 100) / 100 });
     }
-    var start = START_JADE + Math.round(20 * Math.sqrt(n - 1)) + (n >= 40 ? 40 : 0);
-    return { n: n, cols: cols, rows: rows, template: template, pts: pts, terrain: terrain, waves: waves, startJade: start, gateHp: GATE_HP,
+    var start = Math.round((START_JADE + Math.round(20 * Math.sqrt(n - 1)) + (n >= 40 ? 40 : 0)) * MD.jade);
+    return { n: n, cols: cols, rows: rows, template: template, pts: pts, terrain: terrain, waves: waves, startJade: start, gateHp: MD.gateHp,
+      mode: mode, speedMul: MD.speed,
       milestone: isMilestone(n), newMonster: newMon, newTerrain: newTerrain, newTemplate: intro, difficulty: Math.round(D * 1000) / 1000 };
   }
   /** Swap rows and columns (portrait phones get a tall board). Pure. */
@@ -169,7 +181,7 @@
     G.stars = function () { if (G.phase !== "won") return 0; return G.gate >= G.gateMax ? 3 : G.gate >= G.gateMax / 2 ? 2 : 1; };
     function end(win) { G.over = true; G.phase = win ? "won" : "lost"; emit("end", win); }
     function speedOf(m) {
-      var base = MONS[m.type].speed * SPEED, p = G.posAt(m.dist), k = Math.floor(p.x) + "," + Math.floor(p.y), mul = 1;
+      var base = MONS[m.type].speed * SPEED * (st.speedMul || 1), p = G.posAt(m.dist), k = Math.floor(p.x) + "," + Math.floor(p.y), mul = 1;
       if (G.terrain[k] === "water") mul = MONS[m.type].aquatic ? TERRAIN_TUNING.water.aquaticSpeedMul : TERRAIN_TUNING.water.groundSpeedMul;
       return base * mul * (m.slowT > 0 ? 1 - m.slowF : 1);
     }
@@ -238,5 +250,6 @@
 
   return { KNOB: KNOB, TOWERS: TOWERS, MONS: MONS, UNLOCK: UNLOCK, TERRAIN_TUNING: TERRAIN_TUNING, UPG_COST: UPG_COST, UPG_DMG: UPG_DMG,
     CHAPTER_SIZE: CHAPTER_SIZE, PLAYABLE: PLAYABLE, MAX_STAGE: MAX_STAGE,
+    MODES: MODES, MODE_ORDER: MODE_ORDER, DEFAULT_MODE: DEFAULT_MODE, modeOf: modeOf,
     stage: stage, transpose: transpose, createGame: createGame, difficulty: difficulty, isMilestone: isMilestone, waveBonus: waveBonus };
 });

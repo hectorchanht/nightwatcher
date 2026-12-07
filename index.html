@@ -25,6 +25,7 @@
 <!-- Shared Dawn libs: one identity for every Dawn game, loaded from the shared host, never copied in -->
 <script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js"></script>
 <script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js"></script>
+<script src="https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js"></script>
 <script src="engine.js"></script>
 <style>
 :root{
@@ -44,6 +45,21 @@ svg.dg{display:block;flex:none}
 .stat{display:inline-flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 8px 3px 5px;font-weight:900;font-size:14px;line-height:1;min-height:32px;white-space:nowrap}
 .stat.hp.low{border-color:var(--danger);color:#ffb3a8}
 .stagechip{margin-left:auto;font-weight:900;font-size:13px;color:var(--bronze);white-space:nowrap;padding:0 4px}
+.stagechip[data-mode=hell]{color:var(--danger)}.stagechip[data-mode=rest]{color:var(--jade)}
+.stat.bump{animation:statBump .5s ease-out}
+@keyframes statBump{0%{transform:scale(1)}35%{transform:scale(1.14);border-color:var(--gold)}100%{transform:scale(1)}}
+/* GAME FOCUS LOCK (shared Dawn Focus Lock): top-right corner of the board, game palette */
+.board-frame{--dfl-on:var(--jade);--dfl-on-ink:#08130d}
+/* Difficulty: one segmented pick, on the saga (start) screen and in the menu */
+.diffbar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
+.diffbar.inmenu{padding:0;border:0;background:none;margin:0 0 8px}
+.diffbtn{min-height:44px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);font-weight:900;font-size:15px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:2px 4px}
+.diffbtn small{font-size:10px;font-weight:700;color:var(--ink2)}
+.diffbtn[aria-pressed=true]{border-color:var(--jade);background:var(--jade-dim);color:#eafff3}
+.diffbtn[data-mode=hell][aria-pressed=true]{border-color:var(--danger);background:#5a1d16;color:#ffe2dc}
+.menu-label{font-weight:700;font-size:14px;text-align:left;margin:4px 2px 6px;color:var(--ink2)}
+.diffnote{font-size:12px;color:var(--ink2);margin:-4px 0 8px;min-height:0}
+.diffnote:empty{display:none}
 .iconbtn{width:40px;height:36px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;justify-content:center;padding:0}
 /* Board — the protagonist. Fixed aspect box sized in whole cells by JS: cells never stretch. */
 .board-wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
@@ -51,9 +67,9 @@ svg.dg{display:block;flex:none}
 canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-action:none}
 .dawnline{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(10,15,13,.7);z-index:3;pointer-events:none}
 .dawnline i{display:block;height:100%;width:0;background:linear-gradient(90deg,#274b63,#c9a35c,#ffd34d);transition:width .5s}
-.board-hint{position:absolute;left:6px;top:8px;z-index:4;background:rgba(10,15,13,.82);border:1px solid var(--line);color:var(--ink2);font-size:11px;padding:4px 9px;border-radius:999px;pointer-events:none;max-width:calc(100% - 110px)}
+.board-hint{position:absolute;left:6px;top:8px;z-index:4;background:rgba(10,15,13,.82);border:1px solid var(--line);color:var(--ink2);font-size:11px;padding:4px 9px;border-radius:999px;pointer-events:none;max-width:calc(100% - 64px)}
 .board-hint:empty{display:none}
-.undo{position:absolute;right:6px;top:7px;z-index:5;display:inline-flex;align-items:center;gap:4px;background:rgba(18,28,23,.95);border:1px solid var(--bronze-d);color:var(--gold);border-radius:999px;padding:0 10px;min-height:32px;font-weight:900;font-size:12px}
+.undo{position:absolute;right:54px;top:10px;z-index:5;display:inline-flex;align-items:center;gap:4px;background:rgba(18,28,23,.95);border:1px solid var(--bronze-d);color:var(--gold);border-radius:999px;padding:0 10px;min-height:32px;font-weight:900;font-size:12px}
 .undo[hidden]{display:none}
 .board-banner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;text-align:center;padding:0 16px}
 .board-banner.show{animation:bannerIn 2.1s cubic-bezier(.2,.9,.25,1) forwards}
@@ -132,7 +148,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){
   .board-banner.show{animation-duration:.4s}
-  .node.cur,.stars svg,.ritem,.towersheet{animation:none}
+  .node.cur,.stars svg,.ritem,.towersheet,.stat.bump{animation:none}
 }
 </style>
 </head>
@@ -141,7 +157,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
   <header class="hud" role="status">
     <span class="stat" id="stJade"><span data-g="jade" data-c="#3ecf8e"></span><b class="pix" id="hudJade">0</b></span>
     <span class="stat hp" id="hudHpPill"><span data-g="gate" data-c="#ff8a3d"></span><b class="pix" id="hudHp">20</b></span>
-    <span class="stat"><span data-g="wave" data-c="#c9a35c"></span><b class="pix" id="hudWave">1/3</b></span>
+    <span class="stat" id="hudWavePill"><span data-g="wave" data-c="#c9a35c"></span><b class="pix" id="hudWave">1/3</b></span>
     <span class="stat"><span data-g="beast" data-c="#ff6b57"></span><b class="pix" id="hudFoes">0</b></span>
     <span class="stagechip pix" id="stageChip"></span>
     <button class="iconbtn" id="mapBtn" type="button"><span data-g="map" data-c="#c9a35c"></span></button>
@@ -185,6 +201,9 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
     <h2 data-i="menu"></h2>
     <div class="menu-row"><span data-i="lang"></span>
       <select id="langSel" aria-label="Language / 語言 / 言語 / 언어"><option value="zh">繁體中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></div>
+    <div class="menu-label" data-i="difficulty"></div>
+    <div class="diffbar inmenu" id="diffMenu" role="group"></div>
+    <p class="diffnote" id="diffNote"></p>
     <label class="menu-row" for="anOpt"><span data-i="anopt"></span><input type="checkbox" id="anOpt" checked></label>
     <button class="btn" id="restartBtn" type="button" data-i="restart"></button>
     <button class="btn primary" id="menuCloseBtn" type="button" data-i="close"></button>
@@ -196,6 +215,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 <div class="overlay saga" id="sagaOv">
   <div class="saga-inner">
     <div class="saga-top"><span data-g="map" data-c="#c9a35c"></span><h2 id="sagaTitle"></h2><span class="stat"><span data-g="star" data-c="#ffd34d" data-s="18"></span><b class="pix" id="sagaStars">0</b></span><button class="iconbtn" id="sagaClose" type="button">✕</button></div>
+    <div class="diffbar" id="diffSaga" role="group"></div>
     <div class="saga-scroll" id="sagaScroll"><div class="saga-track" id="sagaTrack"></div></div>
   </div>
 </div>
@@ -217,9 +237,9 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 "use strict";
 (function(){
 var $=function(id){return document.getElementById(id);};
-if(!window.DawnGlyph||!window.DawnMap||!window.NWEngine){ // never a blank board: say what broke
+if(!window.DawnGlyph||!window.DawnMap||!window.NWEngine||!window.DawnFocusLock){ // never a blank board: say what broke
   $("libErr").classList.add("show");
-  console.error("Night Watcher: shared libs missing",{glyph:!!window.DawnGlyph,map:!!window.DawnMap,engine:!!window.NWEngine});
+  console.error("Night Watcher: shared libs missing",{glyph:!!window.DawnGlyph,map:!!window.DawnMap,engine:!!window.NWEngine,focusLock:!!window.DawnFocusLock});
   window.__nw={libError:true};return;
 }
 var DG=window.DawnGlyph,DM=window.DawnMap,E=window.NWEngine;
@@ -227,28 +247,32 @@ var EL={metal:"#ffd34d",wood:"#7ee06b",water:"#4dc3ff",fire:"#ff8a3d",earth:"#d8
 
 /* ============ I18N ============ */
 var I={
- zh:{stage:"第 {n} 關",start:"開波",upgrade:"升級",sell:"拆塔",max:"滿級",dmg:"傷",rng:"程",rate:"速",splash:"濺",slow:"緩",lv:"Lv",
+ zh:{difficulty:"難度",lockOn:"鎖定棋盤（防誤觸捲動）",lockOff:"解鎖棋盤",diffNext:"由下一關起生效",d_rest:"寬鬆",d_watch:"標準",d_hell:"最難",
+  stage:"第 {n} 關",start:"開波",upgrade:"升級",sell:"拆塔",max:"滿級",dmg:"傷",rng:"程",rate:"速",splash:"濺",slow:"緩",lv:"Lv",
   hintPlace:"揀塔 → 撳格起塔（可連續放）",hintDrag:"拖住睇射程，放手即起；拖出棋盤即取消",cantPlace:"呢格放唔到",noJade:"玉不足",cancelled:"已取消",undo:"撤回",
   nextwave:"下一波",lastwave:"最後一波",menu:"選單",lang:"語言",anopt:"分享匿名遊玩數據",restart:"重開本關",close:"關閉",map:"關卡地圖",
   chapter:"第一章 · 夜之始",soon:"第二章 · 即將開放",locked:"第 {n} 關未解鎖",winT:"天光！守住了",loseT:"營火熄了",
   winP:"獸潮全退，營火燒到天明。",loseP:"獸潮衝破防線——換個佈陣再試。",next:"下一關",retry:"再試",replay:"重玩",
   hunt:"討伐賞",bonus:"守波賞",boss:"首領討伐賞",earned:"今夜所得",newFoe:"新敵",newGround:"新地形",newRoute:"新路型",bossWave:"首領關",
   waveN:"第 {n} 波",field:"守夜戰場",speed:"速度",pause:"暫停",towers:"塔",chapterDone:"第一章完成！"},
- en:{stage:"Stage {n}",start:"Start",upgrade:"Upgrade",sell:"Sell",max:"MAX",dmg:"DMG",rng:"RNG",rate:"SPD",splash:"SPL",slow:"SLOW",lv:"Lv",
+ en:{difficulty:"Difficulty",lockOn:"Lock the board (stops stray scrolling)",lockOff:"Unlock the board",diffNext:"Takes effect from the next stage",d_rest:"Gentle",d_watch:"Standard",d_hell:"Hardest",
+  stage:"Stage {n}",start:"Start",upgrade:"Upgrade",sell:"Sell",max:"MAX",dmg:"DMG",rng:"RNG",rate:"SPD",splash:"SPL",slow:"SLOW",lv:"Lv",
   hintPlace:"Pick a tower → tap tiles (keep placing)",hintDrag:"Drag to aim, lift to build; drag off the board to cancel",cantPlace:"Can't build here",noJade:"Not enough jade",cancelled:"Cancelled",undo:"Undo",
   nextwave:"Next",lastwave:"Final wave",menu:"Menu",lang:"Language",anopt:"Share anonymous play data",restart:"Restart stage",close:"Close",map:"Stage map",
   chapter:"Chapter 1 · Nightfall",soon:"Chapter 2 · coming soon",locked:"Stage {n} is locked",winT:"Dawn! Held the line",loseT:"The fire went out",
   winP:"Every horde repelled — the campfire burned till morning.",loseP:"The horde broke through — try another layout.",next:"Next stage",retry:"Retry",replay:"Replay",
   hunt:"Hunt rewards",bonus:"Wave bonus",boss:"Boss bounty",earned:"Earned tonight",newFoe:"New foe",newGround:"New ground",newRoute:"New route",bossWave:"Boss stage",
   waveN:"Wave {n}",field:"Night watch battlefield",speed:"Speed",pause:"Pause",towers:"Towers",chapterDone:"Chapter 1 cleared!"},
- ja:{stage:"第{n}ステージ",start:"開始",upgrade:"強化",sell:"売却",max:"最大",dmg:"攻",rng:"程",rate:"速",splash:"拡",slow:"鈍",lv:"Lv",
+ ja:{difficulty:"難易度",lockOn:"盤面をロック（誤スクロール防止）",lockOff:"盤面のロックを解除",diffNext:"次のステージから適用",d_rest:"やさしい",d_watch:"標準",d_hell:"最難",
+  stage:"第{n}ステージ",start:"開始",upgrade:"強化",sell:"売却",max:"最大",dmg:"攻",rng:"程",rate:"速",splash:"拡",slow:"鈍",lv:"Lv",
   hintPlace:"タワーを選ぶ → マスをタップ（連続配置OK）",hintDrag:"ドラッグで射程確認、指を離して建設。盤外でキャンセル",cantPlace:"ここには置けない",noJade:"玉が足りない",cancelled:"キャンセル",undo:"取消",
   nextwave:"次",lastwave:"最後の波",menu:"メニュー",lang:"言語",anopt:"匿名プレイデータを共有",restart:"やり直す",close:"閉じる",map:"ステージマップ",
   chapter:"第一章・夜の始まり",soon:"第二章・近日公開",locked:"第{n}ステージは未解放",winT:"夜明け！守り切った",loseT:"火が消えた",
   winP:"獣潮をすべて退け、焚き火は朝まで燃えた。",loseP:"突破された——配置を変えて再挑戦。",next:"次へ",retry:"再挑戦",replay:"もう一度",
   hunt:"討伐報酬",bonus:"ウェーブボーナス",boss:"ボス討伐報酬",earned:"今夜の獲得",newFoe:"新たな敵",newGround:"新地形",newRoute:"新ルート",bossWave:"ボスステージ",
   waveN:"第{n}波",field:"夜番の戦場",speed:"速度",pause:"一時停止",towers:"タワー",chapterDone:"第一章クリア！"},
- ko:{stage:"{n} 스테이지",start:"시작",upgrade:"강화",sell:"판매",max:"최대",dmg:"공격",rng:"사거리",rate:"속도",splash:"범위",slow:"감속",lv:"Lv",
+ ko:{difficulty:"난이도",lockOn:"판 잠금 (실수 스크롤 방지)",lockOff:"판 잠금 해제",diffNext:"다음 스테이지부터 적용",d_rest:"쉬움",d_watch:"표준",d_hell:"최고 난도",
+  stage:"{n} 스테이지",start:"시작",upgrade:"강화",sell:"판매",max:"최대",dmg:"공격",rng:"사거리",rate:"속도",splash:"범위",slow:"감속",lv:"Lv",
   hintPlace:"타워 선택 → 칸을 탭 (연속 배치)",hintDrag:"끌어서 사거리 확인, 손을 떼면 건설. 판 밖으로 끌면 취소",cantPlace:"여기엔 지을 수 없어요",noJade:"옥이 부족해요",cancelled:"취소됨",undo:"되돌리기",
   nextwave:"다음",lastwave:"마지막 웨이브",menu:"메뉴",lang:"언어",anopt:"익명 플레이 데이터 공유",restart:"다시 시작",close:"닫기",map:"스테이지 지도",
   chapter:"1장 · 밤의 시작",soon:"2장 · 곧 공개",locked:"{n} 스테이지는 잠겨 있어요",winT:"새벽이다! 지켜냈다",loseT:"불이 꺼졌다",
@@ -277,6 +301,29 @@ var V={selType:"arrow",placeMode:true,pending:null,press:null,hover:null,sheet:n
   parts:[],texts:[],rings:[],dying:[],lunges:[],shake:0,gateFlash:0,time:0,emberT:0};
 window.__nw={cardOpens:0,lastCardSource:null,game:function(){return G;},view:V,stage:function(){return N;}};
 var anRunStart=0;
+
+/* ============ DIFFICULTY (player-chosen; the engine owns the numbers) ============ */
+var DIFF_KEY="nightwatcher-difficulty";
+var MODE=(function(){try{return E.modeOf(localStorage.getItem(DIFF_KEY));}catch(e){return E.DEFAULT_MODE;}})();
+function modeName(m){var n=E.MODES[m].names;return n[lang]||n.en;}
+function renderDiff(){
+  ["diffMenu","diffSaga"].forEach(function(id){var el=$(id);el.setAttribute("aria-label",t("difficulty"));
+    el.innerHTML=E.MODE_ORDER.map(function(m){return '<button type="button" class="diffbtn" data-mode="'+m+'" aria-pressed="'+(m===MODE)+'">'+modeName(m)+'<small>'+t("d_"+m)+'</small></button>';}).join("");});
+}
+function setMode(m){
+  m=E.modeOf(m);if(m===MODE)return;MODE=m;try{localStorage.setItem(DIFF_KEY,m);}catch(e){}
+  window.DA&&DA.track("setting_change",{setting:"difficulty",to:m});
+  // before the first wave the stage re-deals at once; mid-run it waits for the next stage (never changes a live round)
+  if(G&&G.wave===0&&!G.towers.length){loadStage(N);$("diffNote").textContent="";}else $("diffNote").textContent=t("diffNext");
+  renderDiff();refreshUI();
+}
+["diffMenu","diffSaga"].forEach(function(id){$(id).addEventListener("click",function(e){var b=e.target.closest(".diffbtn");if(b)setMode(b.dataset.mode);});});
+
+/* ============ GAME FOCUS LOCK (shared Dawn Focus Lock — one component for every Dawn game) ============ */
+var LOCK=DawnFocusLock.mount($("boardFrame"),{corner:"right",surface:document.querySelector(".wrap"),
+  label:function(on){return on?t("lockOff"):t("lockOn");},
+  onChange:function(on,ev){if(ev==="toggle"&&window.DA)DA.track("setting_change",{setting:"focus_lock",to:on?"on":"off"});}});
+window.__nw.lock=LOCK;window.__nw.mode=function(){return MODE;};
 
 /* ============ AUDIO ============ */
 var AC=null;
@@ -308,7 +355,8 @@ function impactFX(x,y,type,primary,splash){
 function portraitNow(){var w=$("boardWrap");return w.clientHeight>w.clientWidth;}
 function loadStage(n,opts){
   N=Math.max(1,Math.min(E.PLAYABLE,n));
-  var st=E.stage(N);if(portraitNow())st=E.transpose(st);
+  var st=E.stage(N,MODE);if(portraitNow())st=E.transpose(st);
+  LOCK.roundEnd();$("diffNote").textContent="";
   G=E.createGame(st);G.fx=FX;
   V.pending=null;V.press=null;V.sheet=null;V.parts=[];V.texts=[];V.rings=[];V.dying=[];V.lunges=[];V.paused=false;$("pauseBtn").textContent="II";
   V.placeMode=true;
@@ -320,14 +368,14 @@ function loadStage(n,opts){
   else if(st.newTerrain)sub=svg("terrain-"+st.newTerrain,20,DM.TERRAIN[st.newTerrain].palette[1])+" "+t("newGround")+"："+(DM.TERRAIN[st.newTerrain].names[lang]||DM.TERRAIN[st.newTerrain].names.en);
   else if(st.milestone)sub=t("bossWave");
   else if(st.newTemplate)sub=t("newRoute")+"："+(DM.TEMPLATES[st.newTemplate].names[lang]||DM.TEMPLATES[st.newTemplate].names.en);
-  showBanner(t("stage",{n:N}),sub);
+  showBanner(t("stage",{n:N})+(st.mode!==E.DEFAULT_MODE?" · "+modeName(st.mode):""),sub); // pre-round only; startWave clears it
   if(window.DA)DA.track("screen_view",{screen:"stage_"+N});
 }
 function layout(){
   if(!G)return;
   var w=$("boardWrap"),W=w.clientWidth,H=w.clientHeight;
   if(G.wave===0&&!G.towers.length&&(portraitNow()!==!!G.st.transposed)&&G.st.cols!==G.st.rows){ // orientation flipped before play: re-lay the same stage
-    var st=E.stage(N);if(portraitNow())st=E.transpose(st);var j=G.jade;G=E.createGame(st);G.fx=FX;
+    var st=E.stage(N,G.st.mode);if(portraitNow())st=E.transpose(st);var j=G.jade;G=E.createGame(st);G.fx=FX;
   }
   cs=Math.max(12,Math.floor(Math.min((W-4)/G.cols,(H-4)/G.rows)));
   dpr=Math.min(3,window.devicePixelRatio||1);
@@ -342,6 +390,8 @@ function showBanner(main,subHtml){
   var b=$("boardBanner");b.classList.remove("show");void b.offsetWidth;b.classList.add("show");
   if(bannerTimer)clearTimeout(bannerTimer);bannerTimer=setTimeout(function(){b.classList.remove("show");},2150);
 }
+function hideBanner(){if(bannerTimer)clearTimeout(bannerTimer);bannerTimer=null;$("boardBanner").classList.remove("show");}
+function bump(id){var el=$(id);el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");}
 function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove("show");},1800);}
 
 /* ============ UI ============ */
@@ -377,7 +427,7 @@ function refreshUI(){
   $("dawnFill").style.width=(Math.min(W,G.wave-(G.phase==="wave"?0.5:0))/W*100)+"%";
   $("startBtn").disabled=!(G.phase==="build"&&!G.over);
   $("startWaveNo").textContent=Math.min(G.wave+1,W);
-  $("stageChip").textContent=t("stage",{n:N});
+  $("stageChip").textContent=t("stage",{n:N});$("stageChip").dataset.mode=G.st.mode;$("stageChip").title=t("difficulty")+"："+modeName(G.st.mode);
   syncShop();renderWaveBtn();refreshHint();renderSheet();
 }
 /* The upgrade / sell sheet. HARD RULE: its only way in is the player explicitly tapping a placed tower
@@ -400,14 +450,14 @@ $("upBtn").addEventListener("click",function(){var tw=V.sheet;if(tw&&G.upgrade(t
 $("sellBtn").addEventListener("click",function(){var tw=V.sheet;if(tw&&G.sell(tw)){beep(440,0.06,"square",0.04);closeSheet();refreshUI();}});
 $("infoBtn").addEventListener("click",function(){V.info=!V.info;renderSheet();});
 $("closeSheetBtn").addEventListener("click",closeSheet);
-$("undoBtn").addEventListener("click",function(){if(G.undo()){beep(420,0.06,"square",0.04);toast(t("undo")+" ◆");refreshUI();}});
+$("undoBtn").addEventListener("click",function(){if(G.undo()){beep(420,0.06,"square",0.04);bump("stJade");refreshUI();}});
 
 function startWave(){
   if(!G.startWave())return;
   ensureAudio();beep(520,0.09,"square",0.05);
-  if(G.wave===1){anRunStart=Date.now();window.DA&&DA.track("run_start",{mode:"stage_"+N});}
-  var w=G.st.waves[G.wave-1];
-  showBanner(t("waveN",{n:G.wave}),w.groups.map(function(g){return svg(g[0],20)+"×"+g[1];}).join(" "));
+  if(G.wave===1){anRunStart=Date.now();window.DA&&DA.track("run_start",{mode:"stage_"+N,difficulty:G.st.mode});}
+  LOCK.roundStart();          // GAME FOCUS LOCK: a round start auto-locks
+  hideBanner();bump("hudWavePill"); // mid-round nothing appears over the board: the HUD wave pill carries the cue
   refreshUI();
 }
 $("startBtn").addEventListener("click",startWave);
@@ -429,7 +479,7 @@ $("sagaClose").addEventListener("click",function(){$("sagaOv").classList.remove(
 
 /* ============ END + SAGA ============ */
 function endGame(win){
-  var stars=G.stars();
+  var stars=G.stars();LOCK.roundEnd();
   if(win){var prev=SAVE.stars[N]||0;if(stars>prev)SAVE.stars[N]=stars;SAVE.unlocked=Math.max(SAVE.unlocked,Math.min(E.MAX_STAGE,N+1));writeSave();}
   if(window.DA){var d=anRunStart?Math.round((Date.now()-anRunStart)/1000):0;DA.track("run_end",{result:win?"win":"lose",stage:N,stars:stars,duration_s:d<60?"<60":d<300?"60-300":d<900?"300-900":">900"});if(!win)DA.track("fail_point",{fail_context:"stage_"+N+"_wave_"+G.wave});}
   $("ovTitle").textContent=win?t("winT"):t("loseT");
@@ -612,6 +662,7 @@ function applyLang(){
   cv.setAttribute("aria-label",t("field"));$("mapBtn").setAttribute("aria-label",t("map"));$("menuBtn").setAttribute("aria-label",t("menu"));
   $("speedBtn").setAttribute("aria-label",t("speed"));$("pauseBtn").setAttribute("aria-label",t("pause"));
   $("stJade").setAttribute("title",gname("jade"));
+  renderDiff();LOCK.relabel();
   if(G){buildShop();refreshUI();}
 }
 $("langSel").addEventListener("change",function(){var l=this.value;if(LANGS.indexOf(l)<0)l="zh";lang=l;try{localStorage.setItem(LANG_KEY,l);}catch(e){}applyLang();window.DA&&DA.track("lang_change",{to_lang:l});});
@@ -912,7 +963,7 @@ setTimeout(mount,600);setTimeout(mount,1800);
 
 </script>
 <script>
-if(window.DA){DA.init({game:'nightwatcher',version:'nightwatcher-v2-20261205'});}
+if(window.DA){DA.init({game:'nightwatcher',version:'nightwatcher-v2.1-20261207'});}
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b378318d057440a7a6bae24ecde52416"}'></script>
 </body>

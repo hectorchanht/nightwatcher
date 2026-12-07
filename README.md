@@ -17,7 +17,14 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 - `engine.js` — rules, balance and the stage generator (no DOM). Stages are data: Dawn Map Lib route templates × the Dawn Glyph roster × difficulty parameters, designed for 500 stages; chapter 1 (20 stages) is playable.
 - Shared libs, loaded by URL and never copied: `https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js` (monster / tower / terrain / UI glyphs) and `https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js` (terrain meanings + route templates). Source: `hectorchanht/dawn-studio` → `lib/`.
 
+## GAME FOCUS LOCK + difficulty (2026-12-07)
+
+- Lock: the shared Dawn Focus Lock (`https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js`, source `hectorchanht/dawn-studio` → `lib/dawn-focus-lock/`) mounts a 44px padlock toggle in the board's top-right corner. A wave start auto-locks; the stage end releases it; one tap toggles it any time. Missing lib = the lib-error sheet, never a silent half-game.
+- Mid-round, nothing appears over the board: no wave banner (the HUD wave pill pulses instead), no undo toast (the jade pill pulses); the stage banner is pre-round only and clears on the first wave.
+- Difficulty: 安眠 / 守夜 (shipped balance) / 地獄, picked on the saga map or in the menu, saved per device. Numbers live in `engine.js` `MODES` (monster HP, monster speed, campfire HP, opening jade). Mid-run changes wait for the next stage.
+
 ## Checks
 
 - `node tests/check.js` — shared libs reachable, identity and terrain tuning consistent, stages 1–500 valid (routes, tower ground, smooth difficulty, one new thing per stage), a greedy bot wins every playable stage and doing nothing loses each one. Runs in CI.
-- `node tests/qc.js [url] [--shots dir]` — headless Chrome on 360×740 and 390×844 with touch: board ≥ 55 % of the viewport, no redeem form on the battle face, no text labels on the board, 3 towers + a wave opens no upgrade sheet, an explicit tower tap opens it below the board centre, wave 1 playable from load, saga map and `?stage=` gate.
+- `node tests/check.js` also pins the difficulty tiers: 地獄 changes HP / speed / campfire / jade, keeps the roster, and the greedy bot really does worse on it.
+- `node tests/qc.js [url] [--shots dir]` (`DAWN_LIB_DIR=<dawn-studio>/lib` serves the shared libs from a local checkout) — lock toggle present, ≥44px, icon swaps on tap, locked page never moves, a wave start locks, no banner/toast over the board mid-round, 地獄 changes the live numbers; plus, headless Chrome on 360×740 and 390×844 with touch: board ≥ 55 % of the viewport, no redeem form on the battle face, no text labels on the board, 3 towers + a wave opens no upgrade sheet, an explicit tower tap opens it below the board centre, wave 1 playable from load, saga map and `?stage=` gate.
