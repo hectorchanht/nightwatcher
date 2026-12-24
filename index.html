@@ -237,9 +237,53 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 "use strict";
 (function(){
 var $=function(id){return document.getElementById(id);};
-if(!window.DawnGlyph||!window.DawnMap||!window.NWEngine||!window.DawnFocusLock){ // never a blank board: say what broke
+/* LOADER RESILIENCE (GOAT batch 1, 2026-12-23): a shared-lib hiccup must never fully block the game.
+ * 1) Any lib missing -> one automatic reload (transient CDN/network failure self-heals; sessionStorage
+ *    guard prevents a reload loop). 2) Still missing after retry: DawnGlyph/DawnFocusLock degrade to
+ *    local fallbacks and the game PLAYS; only DawnMap/NWEngine (terrain + rules, no honest fallback)
+ *    show libErr. Fallbacks are marked so tests can pin them. */
+/* nw-fallbacks:start */
+window.__nwFallbacks={
+  glyph:function(){return{
+    get:function(id){return{id:id,element:"earth"};},
+    name:function(id){return String(id);},
+    svg:function(id,o){o=o||{};var s=o.size||20;return '<svg width="'+s+'" height="'+s+'" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="'+(o.color||"#c9a35c")+'" stroke-width="2"/></svg>';},
+    draw:function(ctx,id,x,y,size,o){o=o||{};ctx.save();if(o.alpha!=null)ctx.globalAlpha=o.alpha;
+      ctx.beginPath();ctx.arc(x,y,size/2,0,6.2832);ctx.fillStyle=o.color||"#c9a35c";ctx.fill();
+      ctx.fillStyle="#14100a";ctx.font="700 "+Math.max(9,size*0.5)+"px sans-serif";
+      ctx.textAlign="center";ctx.textBaseline="middle";
+      ctx.fillText(String(id).charAt(0).toUpperCase(),x,y);ctx.restore();}
+  };},
+  focusLock:function(){return{mount:function(){var on=false;return{
+    roundStart:function(){on=true;},roundEnd:function(){on=false;},
+    toggle:function(){on=!on;},locked:function(){return on;},
+    relabel:function(){},destroy:function(){on=false;}};}};}
+};
+/* nw-fallbacks:end */
+var NW_RETRYING=(function(){
+  var missing={glyph:!window.DawnGlyph,map:!window.DawnMap,engine:!window.NWEngine,focusLock:!window.DawnFocusLock};
+  if(!missing.glyph&&!missing.map&&!missing.engine&&!missing.focusLock){
+    try{sessionStorage.removeItem("nwLibRetry");}catch(e){}
+    return;
+  }
+  var retried=false;
+  try{retried=!!sessionStorage.getItem("nwLibRetry");}catch(e){}
+  if(!retried){
+    try{sessionStorage.setItem("nwLibRetry","1");}catch(e){}
+    console.warn("Night Watcher: shared lib missing, one automatic reload",missing);
+    location.reload();
+    return true; // stop this boot; the reload re-runs it
+  }
+  if(missing.glyph)window.DawnGlyph=window.__nwFallbacks.glyph();
+  if(missing.focusLock)window.DawnFocusLock=window.__nwFallbacks.focusLock();
+  window.__nwDegraded=missing;
+  console.warn("Night Watcher: degraded mode",missing);
+  return false;
+})();
+if(NW_RETRYING)return;
+if(!window.DawnMap||!window.NWEngine){ // terrain + rules have no honest fallback: say what broke
   $("libErr").classList.add("show");
-  console.error("Night Watcher: shared libs missing",{glyph:!!window.DawnGlyph,map:!!window.DawnMap,engine:!!window.NWEngine,focusLock:!!window.DawnFocusLock});
+  console.error("Night Watcher: core libs missing",{map:!!window.DawnMap,engine:!!window.NWEngine});
   window.__nw={libError:true};return;
 }
 var DG=window.DawnGlyph,DM=window.DawnMap,E=window.NWEngine;
