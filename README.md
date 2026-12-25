@@ -4,7 +4,7 @@
 
 Live site files for https://nightwatcher.dawnstudio.app/ — this repo is the deploy source.
 
-**Pipeline (since 2026-11-30, G1):** Cloudflare Pages is git-connected to this repo; every push to `main` auto-deploys, and every other branch gets a preview at `https://<branch>.nightwatcher.pages.dev` (use it as the dev stage before merging to `main`). To ship a new build: export the artifact, write the files into the local dist mirror, then push with
+**Pipeline (since 2026-11-30, G1):** Cloudflare Pages is git-connected to this repo; every push to `main` auto-deploys, and every other branch gets a preview at `https://<branch>.nightwatcher-26x.pages.dev` (use it as the dev stage before merging to `main`). To ship a new build: export the artifact, write the files into the local dist mirror, then push with
 
     ~/workspace/venvs/deploy/bin/python ~/workspace/game-sites/gh-push-dist.py nightwatcher <dist-dir> "<message>"
 
