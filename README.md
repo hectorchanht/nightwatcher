@@ -23,7 +23,17 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 - Mid-round, nothing appears over the board: no wave banner (the HUD wave pill pulses instead), no undo toast (the jade pill pulses); the stage banner is pre-round only and clears on the first wave.
 - Difficulty: 安眠 / 守夜 (shipped balance) / 地獄, picked on the saga map or in the menu, saved per device. Numbers live in `engine.js` `MODES` (monster HP, monster speed, campfire HP, opening jade). Mid-run changes wait for the next stage.
 
+## Game icon law (2026-12-25, conv-1771)
+
+- Battle face, tower cards and menu show icon + number only; the words live in `aria-label` / `title` and in detail views: **long press (or right click) a tower card** = name, numbers, how to build; tap the next-wave chip = monster and terrain names; tap a difficulty (one / two / three flames) = its name.
+- The one text kept on the menu is the analytics consent line (`data-design-lint="skip"`): a consent switch must say what is shared.
+- Jade is always the shared `jade` ring (`jade(n)` in the page), never a diamond. The canvas draws numbers and glyphs, never words.
+- The board bleeds to the screen edges (>= 70 % of a 320×640 phone). The tower sheet lies over the board's bottom edge and never resizes it. Any open sheet holds the round.
+- A missing sign goes into the shared Dawn Glyph lib first, then the page's `?v=` on the lib URL is bumped (the CDN lets phones keep the old lib for 4 h).
+
 ## Checks
+
+- `node tests/icon-law.test.js` — static half of the icon law, in CI. The rendered half is in `tests/qc.js`.
 
 - `node tests/check.js` — shared libs reachable, identity and terrain tuning consistent, stages 1–500 valid (routes, tower ground, smooth difficulty, one new thing per stage), a greedy bot wins every playable stage and doing nothing loses each one. Runs in CI.
 - `node tests/check.js` also pins the difficulty tiers: 地獄 changes HP / speed / campfire / jade, keeps the roster, and the greedy bot really does worse on it.

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Night Watcher phone QC in headless Chrome (CDP, touch input). Exit 1 on failure.
- *   node tests/qc.js [url] [--shots <dir>]
+ *   node tests/qc.js [url] [--shots <dir>] [--law | --play]   (--law = icon law only, --play = everything else)
  * url defaults to a local static server on this folder (shared libs still load from dawnstudio.app).
  * Checks the v2 acceptance list at 360x740 and 390x844:
  *   board >= 55% of viewport height, >= 16x11 cells, no redeem form / multiplier on the battle face,
@@ -13,6 +13,10 @@
  *   (iii) a round (wave) start sets it locked; nothing (banner, toast) appears over the board mid-round and the
  *        board does not move between load and the first wave (late-injected blocks stay off the battle face);
  *   (iv) picking 地獄 (top difficulty) changes the live stage's numbers (campfire HP, opening jade, monster HP).
+ * GAME ICON LAW (conv-1771, 2026-12-25), at 320x640: board, tower cards and menu show icon + number, no words; every
+ *   tower card, the HUD and the tower sheet fit the screen; the board covers >=70% of it mid-round and does not move
+ *   when the tower sheet opens; a long press on a card opens the detail view that names the tower and builds nothing;
+ *   an open sheet holds the round.
  * DAWN_LIB_DIR=<dawn-studio>/lib serves https://dawnstudio.app/lib/* from a local checkout (test a lib before it ships).
  */
 "use strict";
@@ -114,7 +118,7 @@ async function run(c, base, vw, vh) {
   const ratio = L.fh / L.vh;
   (ratio >= 0.55 ? ok : fail)(`${tag}: board ${Math.round(L.fw)}x${Math.round(L.fh)}px = ${(ratio * 100).toFixed(1)}% of viewport height (>=55%), ${L.cols}x${L.rows} cells @${L.cell}px`);
   if (L.cols * L.rows < 16 * 11) fail(`${tag}: board only ${L.cols}x${L.rows}`);
-  if (Math.abs(L.fw - (L.cell * L.cols + 4)) > 1 || Math.abs(L.fh - (L.cell * L.rows + 4)) > 1) fail(`${tag}: board box not whole square cells (stretch)`);
+  if (Math.abs(L.fw - (L.cell * L.cols)) > 1 || Math.abs(L.fh - (L.cell * L.rows)) > 1) fail(`${tag}: board box not whole square cells (stretch)`);
   if (L.scrollW > L.vw + 1) fail(`${tag}: horizontal scroll ${L.scrollW} > ${L.vw}`);
   if (!L.redeemExists) fail(`${tag}: redeem block missing entirely`); else if (L.redeem) fail(`${tag}: redeem form visible on the battle face`); else if (!L.redeemInMenu) fail(`${tag}: redeem block not inside the menu`); else ok(`${tag}: redeem code lives in the menu, not on the battle face`);
   if (L.mult) fail(`${tag}: HP multiplier shown on the main screen`);
@@ -169,6 +173,54 @@ async function run(c, base, vw, vh) {
   if (w1.opens !== 1) fail(`${tag}: sheet opened by something other than the explicit tap`);
 }
 
+/* Game icon law on the narrowest phone. Letters are read from the DOM and from every string the canvas draws. */
+async function iconLaw(c, base) {
+  const tag = "icon law 320x640";
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+  await c.send("Page.navigate", { url: base }); await sleep(2800);
+  const words = sel => c.ev(`(()=>{const out=[],w=document.createTreeWalker(document.querySelector(${JSON.stringify(sel)}),NodeFilter.SHOW_TEXT);
+    for(let n;n=w.nextNode();){const e=n.parentElement,t=n.textContent.replace(/[×\\d]+/g,'').replace(/[^\\p{L}]/gu,'');if(!t||e.closest('option,script,style,[data-design-lint~=skip],h2'))continue;
+      const r=document.createRange();r.selectNodeContents(n);const b=r.getBoundingClientRect();if(b.width>1&&e.checkVisibility({visibilityProperty:true,opacityProperty:true}))out.push(n.textContent.trim());}
+    const i=document.querySelector(${JSON.stringify(sel)}).querySelector('input[type=text]');if(i&&/\\p{L}/u.test(i.placeholder))out.push(i.placeholder);return out})()`);
+  const clean = async (sel, what) => { const w = await words(sel); (w.length ? fail : ok)(`${tag}: ${what} shows icon + number only${w.length ? " — words: " + w.join(" | ") : ""}`); };
+  await clean(".wrap", "battle face");
+  const box = await c.ev("[...document.querySelectorAll('.hud button,.hud .stat,.controls button,.tcard')].map(e=>{const r=e.getBoundingClientRect();return {id:e.id||e.dataset.k,l:r.left,r:r.right,b:r.bottom,blank:!e.querySelector('svg')&&!/\\d/.test(e.textContent)}})");
+  const cut = box.filter(b => b.l < -0.5 || b.r > 320.5 || b.b > 640.5), blank = box.filter(b => b.blank);
+  (cut.length ? fail : ok)(`${tag}: HUD, controls and all tower cards fit the screen${cut.length ? " — cut: " + cut.map(b => b.id) : ""}`);
+  if (blank.length) fail(`${tag}: blank buttons: ${blank.map(b => b.id)}`);
+  const unnamed = await c.ev("[...document.querySelectorAll('button')].filter(b=>b.offsetParent&&!b.textContent.match(/\\p{L}/u)&&!b.getAttribute('aria-label')).map(b=>b.id||b.className)");
+  (unnamed.length ? fail : ok)(`${tag}: every icon button keeps its words as aria-label${unnamed.length ? " — missing: " + unnamed : ""}`);
+  // long press = detail view, and it must not also select / build
+  const card = await c.ev("(()=>{const r=document.querySelectorAll('.tcard')[1].getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,sel:__nw.view.selType}})()");
+  await c.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: card.x, y: card.y }] }); await sleep(650);
+  await c.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(120);
+  const info = await c.ev("({open:document.getElementById('towerOv').classList.contains('show'),name:document.getElementById('tiName').textContent,want:DawnGlyph.name('tower-flame','zh'),sel:__nw.view.selType})");
+  (info.open && info.name === info.want && info.sel === card.sel ? ok : fail)(`${tag}: long press on a tower card opens its detail view 「${info.name}」 and leaves the pick alone (${card.sel} -> ${info.sel})`);
+  await c.ev("document.getElementById('tiCloseBtn').click()");
+  await tap(c, card.x, card.y);
+  if (await c.ev("__nw.view.selType") !== "flame") fail(`${tag}: a plain tap after a long press no longer picks the tower`);
+  // tower sheet lies over the board; the board stays put
+  const b0 = await c.ev(RECT);
+  await c.ev("(()=>{const G=__nw.game();G.jade=500;for(let x=0;x<G.cols;x++)for(let y=3;y<9;y++)if(!G.towers.length&&G.canBuild(x,y))G.build('arrow',x,y)})()");
+  const tw = await c.ev("(()=>{const t=__nw.game().towers[0],r=document.getElementById('game').getBoundingClientRect();return {x:r.left+t.x*__nw.cell,y:r.top+t.y*__nw.cell}})()");
+  await tap(c, tw.x, tw.y); await c.ev("document.getElementById('infoBtn').click()"); await sleep(300);
+  const b1 = await c.ev(RECT), sh = await c.ev("!document.getElementById('towerSheet').hidden");
+  (sh && JSON.stringify(b0) === JSON.stringify(b1) ? ok : fail)(`${tag}: the tower sheet (open: ${sh}) does not move the board ${b0.t} -> ${b1.t}`);
+  await c.ev("document.getElementById('closeSheetBtn').click();window.__drawn&&__drawn.clear();document.getElementById('startBtn').click()"); await sleep(1500);
+  const share = await c.ev("(()=>{let n=0;const cv=document.getElementById('game');for(let i=0;i<16;i++)for(let j=0;j<32;j++)if(document.elementFromPoint((i+.5)*20,(j+.5)*20)===cv)n++;return n/512})()");
+  (share >= 0.7 ? ok : fail)(`${tag}: battlefield on top in ${(share * 100).toFixed(1)}% of the screen mid-round (>=70%)`);
+  await c.ev("__nw.game().fx.waveClear(30)"); await sleep(120);
+  const drawn = (await c.ev("[...(window.__drawn||[])]")).filter(t => /\p{L}|◆/u.test(t));
+  (drawn.length ? fail : ok)(`${tag}: the canvas draws numbers and glyphs only${drawn.length ? " — words: " + drawn.join(" | ") : ""}`);
+  // menu: icons, and the round is held under it
+  await c.ev("document.getElementById('menuBtn').click()"); await sleep(1000);
+  await clean("#menuOv", "pause menu");
+  const pos = "JSON.stringify(__nw.game().mons.map(m=>[m.x,m.y]))", p0 = await c.ev(pos); await sleep(500); const p1 = await c.ev(pos);
+  (p0 === p1 && p0 !== "[]" ? ok : fail)(`${tag}: the round is held while the menu is open (${p0.length} chars of positions)`);
+  await c.ev("document.getElementById('menuCloseBtn').click()"); await sleep(500);
+  if (await c.ev(pos) === p1) fail(`${tag}: the round did not resume after the menu closed`);
+}
+
 (async () => {
   let srv = null;
   if (!url) { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/`; }
@@ -188,12 +240,15 @@ async function run(c, base, vw, vh) {
       await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://dawnstudio.app/lib/*" }] });
       ok("shared libs served from " + process.env.DAWN_LIB_DIR);
     }
-    for (const [w, h] of [[360, 740], [390, 844]]) await run(c, url, w, h);
+    const only = args.includes("--law") ? "law" : args.includes("--play") ? "play" : null; // the two halves share nothing: run them side by side
+    if (only !== "law") for (const [w, h] of [[360, 740], [390, 844]]) await run(c, url, w, h);
+    if (only !== "play") await iconLaw(c, url);
+    if (only === "law") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }
     // (iv) difficulty: pick 地獄 from the menu before the first wave -> the live stage carries the hell numbers
     await c.send("Page.navigate", { url }); await sleep(2500);
     const base0 = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,btns:[...document.querySelectorAll('#diffSaga .diffbtn')].map(b=>b.textContent)}})()");
     await c.ev("document.getElementById('menuBtn').click()"); await sleep(200);
-    const hb = await c.ev("(()=>{const b=document.querySelector('#diffMenu .diffbtn[data-mode=hell]');if(!b)return null;const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,txt:b.textContent}})()");
+    const hb = await c.ev("(()=>{const b=document.querySelector('#diffMenu .diffbtn[data-mode=hell]');if(!b)return null;const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,txt:b.getAttribute('aria-label')}})()");
     if (!hb) fail("difficulty selector missing from the menu");
     else {
       await tap(c, hb.x, hb.y);
@@ -221,6 +276,7 @@ async function run(c, base, vw, vh) {
     if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | "));
   } catch (e) { fail(e.stack || String(e)); }
   finally { try { c && c.close(); } catch (e) {} chrome.kill(); srv && srv.close(); }
+})().finally(() => {
   if (fails) { console.log(`qc: ${fails} failure(s)`); process.exit(1); }
   console.log("qc ok");
-})();
+});
