@@ -14,7 +14,7 @@
  *        board does not move between load and the first wave (late-injected blocks stay off the battle face);
  *   (iv) picking 地獄 (top difficulty) changes the live stage's numbers (campfire HP, opening jade, monster HP).
  * GAME ICON LAW (conv-1771, 2026-12-25), at 320x640: board, tower cards and menu show icon + number, no words; every
- *   tower card, the HUD and the tower sheet fit the screen; the board covers >=70% of it mid-round and does not move
+ *   tower card, its info button (conv-677: same detail view as the long press), the HUD and the tower sheet fit the screen; the board covers >=70% of it mid-round and does not move
  *   when the tower sheet opens; a long press on a card opens the detail view that names the tower and builds nothing;
  *   an open sheet holds the round.
  * DAWN_LIB_DIR=<dawn-studio>/lib serves https://dawnstudio.app/lib/* from a local checkout (test a lib before it ships).
@@ -184,7 +184,7 @@ async function iconLaw(c, base) {
     const i=document.querySelector(${JSON.stringify(sel)}).querySelector('input[type=text]');if(i&&/\\p{L}/u.test(i.placeholder))out.push(i.placeholder);return out})()`);
   const clean = async (sel, what) => { const w = await words(sel); (w.length ? fail : ok)(`${tag}: ${what} shows icon + number only${w.length ? " — words: " + w.join(" | ") : ""}`); };
   await clean(".wrap", "battle face");
-  const box = await c.ev("[...document.querySelectorAll('.hud button,.hud .stat,.controls button,.tcard')].map(e=>{const r=e.getBoundingClientRect();return {id:e.id||e.dataset.k,l:r.left,r:r.right,b:r.bottom,blank:!e.querySelector('svg')&&!/\\d/.test(e.textContent)}})");
+  const box = await c.ev("[...document.querySelectorAll('.hud button,.hud .stat,.controls button,.shoprow button')].map(e=>{const r=e.getBoundingClientRect();return {id:e.id||e.dataset.k,l:r.left,r:r.right,b:r.bottom,blank:!e.querySelector('svg')&&!/\\d/.test(e.textContent)}})");
   const cut = box.filter(b => b.l < -0.5 || b.r > 320.5 || b.b > 640.5), blank = box.filter(b => b.blank);
   (cut.length ? fail : ok)(`${tag}: HUD, controls and all tower cards fit the screen${cut.length ? " — cut: " + cut.map(b => b.id) : ""}`);
   if (blank.length) fail(`${tag}: blank buttons: ${blank.map(b => b.id)}`);
@@ -199,6 +199,13 @@ async function iconLaw(c, base) {
   await c.ev("document.getElementById('tiCloseBtn').click()");
   await tap(c, card.x, card.y);
   if (await c.ev("__nw.view.selType") !== "flame") fail(`${tag}: a plain tap after a long press no longer picks the tower`);
+  // conv-677: the same detail view has a button in sight; it names the picked tower and leaves the pick alone
+  const ib = await c.ev("(()=>{const r=document.getElementById('cardInfoBtn').getBoundingClientRect(),x=r.left+r.width/2,y=r.top+r.height/2,top=document.elementFromPoint(x,y);return {x,y,w:r.width,h:r.height,hit:!!top&&!!top.closest('#cardInfoBtn')}})()");
+  await tap(c, ib.x, ib.y); await sleep(120);
+  const viaBtn = await c.ev("({open:document.getElementById('towerOv').classList.contains('show'),name:document.getElementById('tiName').textContent,sel:__nw.view.selType,place:__nw.view.placeMode})");
+  (ib.hit && ib.w >= 44 && ib.h >= 44 && viaBtn.open && viaBtn.name === info.want && viaBtn.sel === "flame" && viaBtn.place ? ok : fail)(`${tag}: the info button (${ib.w}x${ib.h}) opens the picked tower's detail view 「${viaBtn.name}」 and keeps the pick (${viaBtn.sel})`);
+  if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, "tower-info.png"), Buffer.from(sh.data, "base64")); }
+  await c.ev("document.getElementById('tiCloseBtn').click()");
   // tower sheet lies over the board; the board stays put
   const b0 = await c.ev(RECT);
   await c.ev("(()=>{const G=__nw.game();G.jade=500;for(let x=0;x<G.cols;x++)for(let y=3;y<9;y++)if(!G.towers.length&&G.canBuild(x,y))G.build('arrow',x,y)})()");
@@ -246,13 +253,13 @@ async function iconLaw(c, base) {
     if (only === "law") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }
     // (iv) difficulty: pick 地獄 from the menu before the first wave -> the live stage carries the hell numbers
     await c.send("Page.navigate", { url }); await sleep(2500);
-    const base0 = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,btns:[...document.querySelectorAll('#diffSaga .diffbtn')].map(b=>b.textContent)}})()");
+    const base0 = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,btns:[...document.querySelectorAll('#diffSaga .btn.diff')].map(b=>b.textContent)}})()");
     await c.ev("document.getElementById('menuBtn').click()"); await sleep(200);
-    const hb = await c.ev("(()=>{const b=document.querySelector('#diffMenu .diffbtn[data-mode=hell]');if(!b)return null;const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,txt:b.getAttribute('aria-label')}})()");
+    const hb = await c.ev("(()=>{const b=document.querySelector('#diffMenu .btn.diff[data-mode=hell]');if(!b)return null;const r=b.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,h:r.height,txt:b.getAttribute('aria-label')}})()");
     if (!hb) fail("difficulty selector missing from the menu");
     else {
       await tap(c, hb.x, hb.y);
-      const hell = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),st:G.st.mode,gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,chip:document.getElementById('stageChip').dataset.mode,pressed:document.querySelector('#diffMenu .diffbtn[data-mode=hell]').getAttribute('aria-pressed'),saved:localStorage.getItem('nightwatcher-difficulty')}})()");
+      const hell = await c.ev("(()=>{const G=__nw.game();return {mode:__nw.mode(),st:G.st.mode,gate:G.gateMax,jade:G.jade,hp:G.st.waves[0].hpMul,speed:G.st.speedMul,chip:document.getElementById('stageChip').dataset.mode,pressed:document.querySelector('#diffMenu .btn.diff[data-mode=hell]').getAttribute('aria-pressed'),saved:localStorage.getItem('nightwatcher-difficulty')}})()");
       (hell.st === "hell" && hell.gate < base0.gate && hell.jade < base0.jade && hell.hp > base0.hp && hell.speed > 1 && hell.chip === "hell" && hell.pressed === "true" && hell.saved === "hell" ? ok : fail)(
         `difficulty: tapping "${hb.txt}" -> campfire ${base0.gate}->${hell.gate}, jade ${base0.jade}->${hell.jade}, wave-1 HP x${base0.hp}->x${hell.hp}, speed x${hell.speed}, chip ${hell.chip}, saved ${hell.saved}`);
       if (hb.h < 44) fail(`difficulty button ${hb.h}px tall (<44)`);

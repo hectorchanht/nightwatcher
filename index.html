@@ -44,7 +44,7 @@ svg.dg{display:block;flex:none}
 .hud{display:flex;align-items:center;gap:4px;min-height:36px}
 .stat{display:inline-flex;align-items:center;gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:999px;padding:3px 8px 3px 5px;font-weight:900;font-size:14px;line-height:1;min-height:32px;white-space:nowrap}
 .stat.hp.low{border-color:var(--danger);color:#ffb3a8}
-.mapbtn{margin-left:auto;width:auto;padding:0 8px;gap:4px;flex:none}
+.mapbtn{margin-left:auto;flex:none}
 .stagechip{font-weight:900;font-size:14px;line-height:1;color:var(--bronze);white-space:nowrap}
 .stagechip[data-mode=hell]{color:var(--danger)}.stagechip[data-mode=rest]{color:var(--jade)}
 .stat.bump{animation:statBump .5s ease-out}
@@ -54,14 +54,10 @@ svg.dg{display:block;flex:none}
 /* Difficulty: one segmented pick, on the saga (start) screen and in the menu */
 .diffbar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .diffbar.inmenu{padding:0;border:0;background:none;margin:0 0 8px}
-.diffbtn{min-height:48px;border-radius:12px;border:2px solid var(--line);background:var(--panel2);display:flex;align-items:center;justify-content:center;gap:0;padding:2px 4px}
-.diffbtn[aria-pressed=true]{border-color:var(--jade);background:var(--jade-dim);color:#eafff3}
-.diffbtn[data-mode=hell][aria-pressed=true]{border-color:var(--danger);background:#5a1d16;color:#ffe2dc}
 .sheet .diffnote,.diffnote{font-size:13px;line-height:1.4;color:var(--ink2);margin:0 0 8px;text-align:center}
 .diffbar+.diffnote{padding:0 12px}
 .saga-inner>.diffnote{padding:8px 12px;margin:0;border-bottom:1px solid var(--line);background:var(--panel)}
 .diffnote:empty{display:none}
-.iconbtn{width:40px;height:36px;border-radius:12px;border:1px solid var(--line);background:var(--panel);display:inline-flex;align-items:center;justify-content:center;padding:0}
 /* Board — the protagonist. Fixed aspect box sized in whole cells by JS: cells never stretch. */
 /* It bleeds to the screen edges (icon law T35: battlefield on top in >=70% of a 320x640 phone), so its frame is a shadow, not a border that costs cells. */
 .board-wrap{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;position:relative;margin:0 -6px}
@@ -72,8 +68,6 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .board-hint{position:absolute;left:6px;top:8px;z-index:4;background:rgba(10,15,13,.82);border:1px solid var(--line);padding:5px 10px;border-radius:999px;pointer-events:none;display:flex;align-items:center;gap:6px}
 .board-hint[hidden]{display:none}
 .board-hint .cell{width:18px;height:18px;border-radius:4px;border:2px dashed var(--jade);background:rgba(62,207,142,.2)}
-.undo{position:absolute;right:54px;top:4px;z-index:5;display:inline-flex;align-items:center;gap:4px;background:rgba(18,28,23,.95);border:1px solid var(--bronze-d);color:var(--gold);border-radius:12px;padding:0;width:44px;height:44px;justify-content:center;font-weight:900;font-size:12px}
-.undo[hidden]{display:none}
 .board-banner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;text-align:center;padding:0 16px}
 .board-banner.show{animation:bannerIn 2.1s cubic-bezier(.2,.9,.25,1) forwards}
 .bb-main{font-size:clamp(28px,9vw,52px);font-weight:900;color:#fff7dd;letter-spacing:.08em;text-shadow:0 0 18px rgba(255,211,77,.55),0 3px 0 #6d5730,0 6px 14px rgba(0,0,0,.7);display:flex;align-items:center;gap:12px}
@@ -86,12 +80,21 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .btn.primary{background:var(--jade-dim);border-color:var(--jade);color:#eafff3;flex:1 1 auto}
 .btn.primary:disabled{opacity:.45}
 .btn.small{flex:0 0 46px;padding:0}
-.nextwave{flex:0 1 auto;min-width:54px;display:flex;align-items:center;gap:6px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 8px;min-height:44px;overflow:hidden}
-.nextwave .nw{display:inline-flex;align-items:center;gap:1px;font-size:12px;font-weight:900;color:var(--ink2)}
+/* The one button source: a new look is a .btn variant here, never a class of its own (tests/affordance.test.js) */
+.btn[hidden]{display:none}
+.btn.icon{width:40px;height:36px;min-height:0;background:var(--panel);padding:0;gap:4px}
+.btn.undo{position:absolute;right:54px;top:4px;z-index:5;width:44px;height:44px;padding:0;background:rgba(18,28,23,.95);border-color:var(--bronze-d);color:var(--gold)}
+.btn.wave{flex:0 1 auto;min-width:54px;justify-content:flex-start;background:var(--panel);padding:0 8px;overflow:hidden}
+.btn.wave .nw{display:inline-flex;align-items:center;gap:1px;font-size:12px;font-weight:900;color:var(--ink2)}
+.btn.diff{min-height:48px;border-width:2px;gap:0;padding:2px 4px}
+.btn.diff[aria-pressed=true]{border-color:var(--jade);background:var(--jade-dim);color:#eafff3}
+.btn.diff[data-mode=hell][aria-pressed=true]{border-color:var(--danger);background:#5a1d16;color:#ffe2dc}
 /* Tray: tower cards, or the tower sheet when a placed tower was tapped */
 .tray{min-height:62px;position:relative}
-.shop{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
-.tcard{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px 8px;min-height:60px;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:4px;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+.shoprow{display:flex;gap:6px}
+.shoprow .btn.small{flex-basis:44px}
+.shop{flex:1 1 auto;min-width:0;display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.tcard{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:6px;min-height:60px;min-width:0;display:flex;align-items:center;justify-content:space-between;gap:4px;touch-action:manipulation;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .tcard .ti{width:38px;height:38px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex:none;background:#0d1512;border:1px solid rgba(255,255,255,.14)}
 .cost{display:inline-flex;align-items:center;gap:3px;font-size:15px;line-height:1;color:var(--ink);font-weight:900;white-space:nowrap}
 .tcard.sel{border-color:var(--jade);background:var(--panel2);box-shadow:0 0 0 2px rgba(62,207,142,.25)}
@@ -118,6 +121,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .sheet h2{margin:0 0 10px;font-size:22px}
 .sheet p{color:var(--ink2);margin:0 0 12px;line-height:1.55;font-size:14px}
 .sheet .btn{width:100%;margin-top:8px}
+.sheet .btn.diff{margin-top:0}
 .menu-row{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin:0 0 8px;font-weight:700;font-size:14px;text-align:left}
 .menu-row select{background:var(--panel);border:1px solid var(--line);color:var(--ink);border-radius:10px;min-height:38px;padding:0 8px;font-family:inherit;font-weight:700}
 .menu-row input{width:24px;height:24px;flex:none;accent-color:var(--jade)}
@@ -155,6 +159,11 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--bronze);border-radius:999px;padding:8px 14px;font-weight:700;font-size:13px;z-index:30;opacity:0;transition:opacity .25s;pointer-events:none}
 .toast.show{opacity:1}
 button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--jade);outline-offset:2px}
+@media (max-width:350px){ /* three cards and the info button on one row */
+  .tcard{padding:6px 4px;gap:2px}
+  .tcard .ti{width:32px;height:32px}
+  .tcard .ti svg{width:26px;height:26px}
+}
 @media (max-width:420px){ /* four numbers, the stage and the menu on one bar at 320px: the pills give way, the numbers stay */
   .hud{gap:2px;justify-content:space-between}
   .stat{background:none;border-color:transparent;padding:0 2px;gap:3px}
@@ -173,8 +182,8 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
     <span class="stat hp" id="hudHpPill"><span data-g="gate" data-c="#ff8a3d"></span><b class="pix" id="hudHp">20</b></span>
     <span class="stat" id="hudWavePill"><span data-g="wave" data-c="#c9a35c"></span><b class="pix" id="hudWave">1/3</b></span>
     <span class="stat" id="stFoes"><span data-g="beast" data-c="#ff6b57"></span><b class="pix" id="hudFoes">0</b></span>
-    <button class="iconbtn mapbtn" id="mapBtn" type="button"><span data-g="map" data-c="#c9a35c"></span><span class="stagechip pix" id="stageChip"></span></button>
-    <button class="iconbtn" id="menuBtn" type="button"><span data-g="menu" data-c="#eef6f0"></span></button>
+    <button class="btn icon mapbtn" id="mapBtn" type="button"><span data-g="map" data-c="#c9a35c"></span><span class="stagechip pix" id="stageChip"></span></button>
+    <button class="btn icon" id="menuBtn" type="button"><span data-g="menu" data-c="#eef6f0"></span></button>
   </header>
 
   <main class="board-wrap" id="boardWrap">
@@ -182,20 +191,24 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
       <canvas id="game"></canvas>
       <div class="dawnline" aria-hidden="true"><i id="dawnFill"></i></div>
       <div class="board-hint" id="boardHint" role="img" hidden></div>
-      <button class="undo" id="undoBtn" type="button" hidden><span data-g="undo" data-c="#ffd34d" data-s="22"></span></button>
+      <button class="btn undo" id="undoBtn" type="button" hidden><span data-g="undo" data-c="#ffd34d" data-s="22"></span></button>
       <div class="board-banner" id="boardBanner" aria-hidden="true"><div class="bb-main pix" id="bbMain"></div><div class="bb-sub" id="bbSub"></div></div>
     </div>
   </main>
 
   <div class="controls">
     <button class="btn primary" id="startBtn" type="button"><span data-g="play" data-c="#eafff3" data-s="20"></span><span class="pix" id="startWaveNo">1</span></button>
-    <button class="nextwave" id="waveBtn" type="button"></button>
+    <button class="btn wave" id="waveBtn" type="button"></button>
     <button class="btn small" id="speedBtn" type="button">×1</button>
     <button class="btn small" id="pauseBtn" type="button" aria-pressed="false"></button>
   </div>
 
   <div class="tray" id="tray">
-    <div class="shop" id="shop"></div>
+    <div class="shoprow">
+      <div class="shop" id="shop"></div>
+      <!-- the picked tower's detail view, in sight: a long press on a card is only the shortcut to it -->
+      <button class="btn small" id="cardInfoBtn" type="button" aria-haspopup="dialog"><span data-g="info" data-c="#eef6f0"></span></button>
+    </div>
     <section class="towersheet" id="towerSheet" hidden>
       <div class="ts-head"><span id="tsGlyph"></span><span id="tsName"></span><span class="lv pix" id="tsLv"></span></div>
       <div class="ts-actions">
@@ -226,12 +239,12 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 
 <div class="overlay" id="waveOv"><div class="sheet"><h2 id="waveTitle"></h2><div class="wavelist" id="waveList"></div><button class="btn primary" type="button" id="waveCloseBtn" data-i="close"></button></div></div>
 
-<!-- Detail view of one tower card (long press): the only place its name and numbers are written out -->
+<!-- Detail view of one tower card (info button, or long press): the only place its name and numbers are written out -->
 <div class="overlay" id="towerOv"><div class="sheet"><h2 id="tiName"></h2><div class="towerinfo" id="tiBody"></div><button class="btn primary" type="button" id="tiCloseBtn" data-i="close"></button></div></div>
 
 <div class="overlay saga" id="sagaOv">
   <div class="saga-inner">
-    <div class="saga-top"><span data-g="map" data-c="#c9a35c"></span><h2 id="sagaTitle"></h2><span class="stat"><span data-g="star" data-c="#ffd34d" data-s="18"></span><b class="pix" id="sagaStars">0</b></span><button class="iconbtn" id="sagaClose" type="button"><span data-g="close" data-c="#eef6f0" data-s="18"></span></button></div>
+    <div class="saga-top"><span data-g="map" data-c="#c9a35c"></span><h2 id="sagaTitle"></h2><span class="stat"><span data-g="star" data-c="#ffd34d" data-s="18"></span><b class="pix" id="sagaStars">0</b></span><button class="btn icon" id="sagaClose" type="button"><span data-g="close" data-c="#eef6f0" data-s="18"></span></button></div>
     <div class="diffbar" id="diffSaga" role="group"></div><p class="diffnote" id="diffNoteSaga" role="status"></p>
     <div class="saga-scroll" id="sagaScroll"><div class="saga-track" id="sagaTrack"></div></div>
   </div>
@@ -373,7 +386,7 @@ function renderDiff(){
   ["diffMenu","diffSaga"].forEach(function(id){var el=$(id);el.setAttribute("aria-label",t("difficulty"));
     el.innerHTML=E.MODE_ORDER.map(function(m){var on=m===MODE,c=on?(m==="hell"?"#ffe2dc":"#eafff3"):(m==="hell"?"#ff6b57":"#a9c4b2"),f="";
       for(var i=0;i<=E.MODE_ORDER.indexOf(m);i++)f+=svg("flame",22,c); // one, two, three flames
-      return '<button type="button" class="diffbtn" data-mode="'+m+'" aria-pressed="'+on+'" aria-label="'+modeLabel(m)+'" title="'+modeLabel(m)+'">'+f+'</button>';}).join("");});
+      return '<button type="button" class="btn diff" data-mode="'+m+'" aria-pressed="'+on+'" aria-label="'+modeLabel(m)+'" title="'+modeLabel(m)+'">'+f+'</button>';}).join("");});
 }
 function setMode(m){
   m=E.modeOf(m);if(m===MODE){diffNote(modeLabel(m));return;}MODE=m;try{localStorage.setItem(DIFF_KEY,m);}catch(e){}
@@ -382,7 +395,7 @@ function setMode(m){
   if(G&&G.wave===0&&!G.towers.length){loadStage(N);diffNote(modeLabel(m));}else diffNote(modeLabel(m)+" · "+t("diffNext")); // a tap is the detail view: it names the tier
   renderDiff();refreshUI();
 }
-["diffMenu","diffSaga"].forEach(function(id){$(id).addEventListener("click",function(e){var b=e.target.closest(".diffbtn");if(b)setMode(b.dataset.mode);});});
+["diffMenu","diffSaga"].forEach(function(id){$(id).addEventListener("click",function(e){var b=e.target.closest(".btn.diff");if(b)setMode(b.dataset.mode);});});
 
 /* ============ GAME FOCUS LOCK (shared Dawn Focus Lock — one component for every Dawn game) ============ */
 var LOCK=DawnFocusLock.mount($("boardFrame"),{corner:"right",surface:document.querySelector(".wrap"),
@@ -480,6 +493,7 @@ function openTowerInfo(k){
   $("tiBody").innerHTML=svg(T.glyph,56,EL[T.el])+'<span class="cost pix">'+jade(T.cost)+'</span><div class="ts-detail">'+pills(T.dmg,T.range,T)+'</div><p>'+t("hintPlace")+'</p><p>'+t("hintDrag")+'</p>';
   $("towerOv").classList.add("show");
 }
+$("cardInfoBtn").addEventListener("click",function(){openTowerInfo(V.selType);});
 $("tiCloseBtn").addEventListener("click",function(){$("towerOv").classList.remove("show");});
 function buildShop(){
   var shop=$("shop");shop.innerHTML="";
@@ -493,7 +507,8 @@ function buildShop(){
   });
   syncShop();
 }
-function syncShop(){var c=$("shop").children;for(var i=0;i<c.length;i++){var k=c[i].dataset.k;c[i].classList.toggle("cant",G.jade<E.TOWERS[k].cost);c[i].classList.toggle("sel",V.placeMode&&V.selType===k);c[i].setAttribute("aria-pressed",V.placeMode&&V.selType===k?"true":"false");}}
+function syncShop(){var c=$("shop").children;for(var i=0;i<c.length;i++){var k=c[i].dataset.k;c[i].classList.toggle("cant",G.jade<E.TOWERS[k].cost);c[i].classList.toggle("sel",V.placeMode&&V.selType===k);c[i].setAttribute("aria-pressed",V.placeMode&&V.selType===k?"true":"false");}
+  var n=t("details")+" · "+gname(E.TOWERS[V.selType].glyph);if($("cardInfoBtn").title!==n){$("cardInfoBtn").setAttribute("aria-label",n);$("cardInfoBtn").title=n;}}
 function waveIndex(){return Math.min(G.wave,G.st.waves.length-1);}
 function renderWaveBtn(){
   var w=G.st.waves[waveIndex()],b=$("waveBtn");

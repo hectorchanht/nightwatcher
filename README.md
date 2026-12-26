@@ -25,7 +25,7 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 
 ## Game icon law (2026-12-25, conv-1771)
 
-- Battle face, tower cards and menu show icon + number only; the words live in `aria-label` / `title` and in detail views: **long press (or right click) a tower card** = name, numbers, how to build; tap the next-wave chip = monster and terrain names; tap a difficulty (one / two / three flames) = its name.
+- Battle face, tower cards and menu show icon + number only; the words live in `aria-label` / `title` and in detail views: **the info button beside the tower cards** (or a long press / right click on a card) = name, numbers, how to build; tap the next-wave chip = monster and terrain names; tap a difficulty (one / two / three flames) = its name.
 - The one text kept on the menu is the analytics consent line (`data-design-lint="skip"`): a consent switch must say what is shared.
 - Jade is always the shared `jade` ring (`jade(n)` in the page), never a diamond. The canvas draws numbers and glyphs, never words.
 - The board bleeds to the screen edges (>= 70 % of a 320×640 phone). The tower sheet lies over the board's bottom edge and never resizes it. Any open sheet holds the round.
@@ -33,6 +33,7 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 
 ## Checks
 
+- `node tests/affordance.test.js` — one button source (`.btn` + variants in `index.html`; a new look is a `.btn.<name>` variant, never its own class) and a visible button for every long-press action (conv-676/677), in CI.
 - `node tests/icon-law.test.js` — static half of the icon law, in CI. The rendered half is in `tests/qc.js`.
 
 - `node tests/check.js` — shared libs reachable, identity and terrain tuning consistent, stages 1–500 valid (routes, tower ground, smooth difficulty, one new thing per stage), a greedy bot wins every playable stage and doing nothing loses each one. Runs in CI.

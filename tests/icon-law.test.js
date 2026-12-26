@@ -20,7 +20,7 @@ check((menu.match(/data-design-lint="skip"/g) || []).length === 1, "exactly one 
 check(!/[◆◇♦💎]/u.test(html), "no diamond stands for jade");
 const texts = [...html.matchAll(/addText\((?:[^()]|\([^()]*\))*\)/g)].map(m => m[0]).filter(m => /\bt\("/.test(m));
 check(texts.length === 0, "no translated words painted on the canvas" + (texts.length ? ": " + texts[0] : ""));
-for (const id of ["pauseBtn", "speedBtn", "undoBtn", "infoBtn", "closeSheetBtn", "sagaClose", "restartBtn", "menuCloseBtn", "mapBtn", "menuBtn", "startBtn", "upBtn", "sellBtn"])
+for (const id of ["pauseBtn", "speedBtn", "undoBtn", "infoBtn", "closeSheetBtn", "sagaClose", "restartBtn", "menuCloseBtn", "mapBtn", "menuBtn", "startBtn", "upBtn", "sellBtn", "cardInfoBtn"])
   check(new RegExp(`\\$\\("${id}"\\)\\.setAttribute\\("aria-label"|\\["${id}","\\w+"\\]`).test(html), `${id} keeps its words as aria-label`);
 
 (async () => {
