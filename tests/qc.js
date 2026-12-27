@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Night Watcher phone QC in headless Chrome (CDP, touch input). Exit 1 on failure.
- *   node tests/qc.js [url] [--shots <dir>] [--law | --play]   (--law = icon law only, --play = everything else)
+ *   node tests/qc.js [url] [--shots <dir>] [--law | --play | --pop]   (--law = icon law only, --pop = popups only, --play = everything else)
  * url defaults to a local static server on this folder (shared libs still load from dawnstudio.app).
  * Checks the v2 acceptance list at 360x740 and 390x844:
  *   board >= 55% of viewport height, >= 16x11 cells, no redeem form / multiplier on the battle face,
@@ -228,6 +228,62 @@ async function iconLaw(c, base) {
   if (await c.ev(pos) === p1) fail(`${tag}: the round did not resume after the menu closed`);
 }
 
+/* Popups close on a press outside them (conv-679), by real presses. Must-answer screens stay. */
+async function popups(c, base) {
+  const size = (width, height, mobile) => c.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 2, mobile });
+  const mouse = async (type, x, y) => c.send("Input.dispatchMouseEvent", { type, x, y, button: "left", clickCount: 1 });
+  const drag = async (a, b) => { await mouse("mousePressed", ...a); await mouse("mouseMoved", ...b); await mouse("mouseReleased", ...b); await sleep(80); };
+  const shown = id => c.ev(`document.getElementById("${id}").classList.contains("show")`);
+  const at = sel => c.ev(`(()=>{const r=document.querySelector("${sel}").getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2,t:r.top,w:r.width,l:r.left}})()`);
+  const open = async (btn, id) => { const b = await at("#" + btn); await tap(c, b.x, b.y); await sleep(100); if (!await shown(id)) fail(`popups: a tap on #${btn} did not open #${id}`); };
+  const shot = async name => { if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, name + ".png"), Buffer.from(sh.data, "base64")); } };
+  await size(320, 640, true);
+  await c.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  await c.send("Page.navigate", { url: base }); await sleep(2800);
+  for (const [btn, id, close] of [["menuBtn", "menuOv", "menuCloseBtn"], ["waveBtn", "waveOv", "waveCloseBtn"], ["cardInfoBtn", "towerOv", "tiCloseBtn"]]) {
+    const tag = `popups 320x640 #${id}`;
+    await open(btn, id); await shot("pop-" + id);
+    const title = await at(`#${id} h2`), box = await at(`#${id} .sheet`);
+    await tap(c, title.x, title.y); const inside = await shown(id);
+    await drag([title.x, title.y], [160, 8]); const dragged = await shown(id);
+    await tap(c, 160, Math.max(4, box.t / 2)); const after = await shown(id), built = await c.ev("__nw.game().towers.length");
+    (inside && dragged && !after && !built ? ok : fail)(`${tag}: tap inside stays (${inside}), drag out stays (${dragged}), tap outside closes (${!after}), nothing built under it (${built})`);
+    await open(btn, id); const b = await at("#" + close); await tap(c, b.x, b.y);
+    if (await shown(id)) fail(`${tag}: its close button no longer closes it`);
+  }
+  // the saga map fills a phone: only its button there; beside its column on a wide screen there is an outside
+  await open("mapBtn", "sagaOv"); await shot("pop-sagaOv");
+  const x = await at("#sagaClose"); await tap(c, x.x, x.y);
+  (await shown("sagaOv") ? fail : ok)("popups 320x640 #sagaOv: full screen, closes with its button");
+  // the result must be answered
+  await c.ev("(()=>{const G=__nw.game();G.gate=1;document.getElementById('startBtn').click();document.getElementById('speedBtn').click()})()");
+  for (let i = 0; i < 120 && !await shown("overlay"); i++) await sleep(500);
+  const ended = await shown("overlay"); await shot("pop-overlay");
+  await tap(c, 160, 8); const stays = await shown("overlay");
+  const retry = ended && await at("#endBtns [data-act=retry]"); if (retry) await tap(c, retry.x, retry.y);
+  (ended && stays && !await shown("overlay") ? ok : fail)(`popups 320x640 #overlay: the result opens (${ended}), a tap outside leaves it (${stays}), retry closes it`);
+  await size(1280, 900, false);
+  await c.send("Emulation.setTouchEmulationEnabled", { enabled: false });
+  await c.send("Page.navigate", { url: base }); await sleep(2800);
+  await c.ev("document.getElementById('mapBtn').click()"); await sleep(150);
+  const col = await at("#sagaOv .saga-inner"), mid = [col.x, 700], side = [col.l / 2, 450];
+  await drag(mid, side); const kept = await shown("sagaOv");
+  await drag(side, side);
+  (kept && !await shown("sagaOv") ? ok : fail)(`popups 1280x900 #sagaOv: a drag out of the column keeps it (${kept}), a click beside it closes it`);
+  // core lib unreachable: the error screen is all there is, a tap outside must not leave a blank page
+  const logs = c.logs.length;
+  await size(320, 640, true); await c.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  await c.send("Network.enable"); await c.send("Network.setCacheDisabled", { cacheDisabled: true }); await c.send("Network.setBlockedURLs", { urls: ["*dawn-map.js*"] });
+  await c.send("Page.navigate", { url: base }); await sleep(4500);
+  const dead = await shown("libErr"); await shot("pop-libErr"); await tap(c, 160, 8); const still = await shown("libErr");
+  await c.send("Network.setBlockedURLs", { urls: [] });
+  const re = await at("#libErr button"); await tap(c, re.x, re.y); await sleep(3500);
+  const back = await c.ev("!!(window.__nw&&__nw.game&&__nw.game())&&!document.getElementById('libErr').classList.contains('show')");
+  (dead && still && back ? ok : fail)(`popups 320x640 #libErr: opens when the map lib is blocked (${dead}), a tap outside leaves it (${still}), its reload brings the game back (${back})`);
+  c.logs.length = logs; // the blocked lib is this test's own error
+  await c.send("Network.setCacheDisabled", { cacheDisabled: false });
+}
+
 (async () => {
   let srv = null;
   if (!url) { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/`; }
@@ -247,7 +303,9 @@ async function iconLaw(c, base) {
       await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://dawnstudio.app/lib/*" }] });
       ok("shared libs served from " + process.env.DAWN_LIB_DIR);
     }
-    const only = args.includes("--law") ? "law" : args.includes("--play") ? "play" : null; // the two halves share nothing: run them side by side
+    const only = args.includes("--law") ? "law" : args.includes("--play") ? "play" : args.includes("--pop") ? "pop" : null; // the two halves share nothing: run them side by side
+    if (!only || only === "pop") await popups(c, url);
+    if (only === "pop") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }
     if (only !== "law") for (const [w, h] of [[360, 740], [390, 844]]) await run(c, url, w, h);
     if (only !== "play") await iconLaw(c, url);
     if (only === "law") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }

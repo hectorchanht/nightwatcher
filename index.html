@@ -250,7 +250,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   </div>
 </div>
 
-<div class="overlay" id="overlay">
+<div class="overlay" id="overlay" data-must-answer="stage is over: next, retry or map">
   <div class="sheet">
     <h2 id="ovTitle"></h2>
     <div class="stars" id="ovStars"></div>
@@ -260,7 +260,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   </div>
 </div>
 
-<div class="overlay" id="libErr"><div class="sheet"><h2>⚠</h2><p id="libErrText">The shared Dawn libraries did not load. Check the connection and reload. ｜ 共用圖庫載入失敗，請檢查網絡再重新載入。</p><button class="btn primary" type="button" onclick="location.reload()">↻ Reload ｜ 重新載入</button></div></div>
+<div class="overlay" id="libErr" data-must-answer="no game behind it: reload only"><div class="sheet"><h2>⚠</h2><p id="libErrText">The shared Dawn libraries did not load. Check the connection and reload. ｜ 共用圖庫載入失敗，請檢查網絡再重新載入。</p><button class="btn primary" type="button" onclick="location.reload()">↻ Reload ｜ 重新載入</button></div></div>
 <div class="toast" id="toast"></div>
 
 <script>
@@ -584,7 +584,16 @@ $("menuCloseBtn").addEventListener("click",function(){$("menuOv").classList.remo
 $("restartBtn").addEventListener("click",function(){$("menuOv").classList.remove("show");loadStage(N);});
 $("mapBtn").addEventListener("click",openSaga);
 $("sagaClose").addEventListener("click",function(){$("sagaOv").classList.remove("show");});
-[$("menuOv"),$("waveOv"),$("towerOv")].forEach(function(o){o.addEventListener("click",function(e){if(e.target===o)o.classList.remove("show");});});
+/* nw-light-dismiss:start — the one outside-press handler of every overlay (conv-679). It presses the popup's own close button,
+   and only when the press starts AND ends on the shade: a drag out of the box, or the long press that opened it, closes nothing.
+   An overlay that must be answered (result, dead libs) is not listed here and says why in data-must-answer. */
+var CLOSE_BTN={menuOv:"menuCloseBtn",waveOv:"waveCloseBtn",towerOv:"tiCloseBtn",sagaOv:"sagaClose"},pressedOn=null;
+document.addEventListener("pointerdown",function(e){pressedOn=e.target;},true);
+document.addEventListener("click",function(e){
+  var o=e.target,btn=CLOSE_BTN[o.id],outside=pressedOn===o&&document.elementFromPoint(e.clientX,e.clientY)===o;pressedOn=null;
+  if(btn&&outside)$(btn).click();
+});
+/* nw-light-dismiss:end */
 
 /* ============ END + SAGA ============ */
 function endGame(win){
