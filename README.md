@@ -35,6 +35,7 @@ Baseline commit = 2026-11-30 線上網站的 byte-identical 快照。
 
 ## 檢查
 
+- `node tests/indexing.test.js` — canonical／robots／sitemap，以及 JadeFall 系列名先行（title、og／twitter title、manifest、兩份 README），於 CI 執行。
 - `node tests/affordance.test.js` — 按鈕只有一個來源（`index.html` 內的 `.btn` + variant；新外觀須為 `.btn.<name>` variant，絕不自立 class），而每個長按動作均有可見按鈕（conv-676/677），於 CI 執行。
 - `node tests/popup.test.js` — 在 popup 以外按下即會關閉 popup（conv-679），於 CI 執行。新 overlay 須加入 `index.html` 的 `CLOSE_BTN`（附自身的關閉按鈕），或帶有 `data-must-answer="<reason>"`。`node tests/qc.js --pop` 會在真實的 320px 頁面上按壓測試。
 - `node tests/icon-law.test.js` — icon law 的靜態部分，於 CI 執行。渲染部分位於 `tests/qc.js`。
