@@ -1,4 +1,5 @@
-// Indexing gate: canonical + robots + sitemap must stay crawlable. Also guards the JadeFall series label.
+// Indexing gate: canonical + robots + sitemap must stay crawlable. Also guards the JadeFall series label
+// and the publish allowlist (site files are served, repo-only files answer 404).
 "use strict";
 const fs=require("fs"),path=require("path");
 const root=path.join(__dirname,"..");let fails=0;
@@ -28,5 +29,22 @@ for(const f of ["README.md","README.en.md"]){
   const intro=fs.readFileSync(path.join(root,f),"utf8").split(/\r?\n/).find(l=>l.trim()&&!l.startsWith("#")&&!l.startsWith("**["))||"";
   ok(/^\*\*JadeFall series/.test(intro)&&intro.includes("`"+LABEL+"`"),`${f} opens with the JadeFall series and its label`);
 }
+// What the site serves: the allowlist in _routes.json, through functions/_middleware.js. Everything else in the repo is a 404.
+// The middleware is an ES module with JSON imports, so its imports are handed in and its exports handed back.
+const routes=JSON.parse(fs.readFileSync(path.join(root,"_routes.json"),"utf8")),pub=JSON.parse(fs.readFileSync(path.join(root,"dawn-publish.json"),"utf8"));
+const mw=fs.readFileSync(path.join(root,"functions/_middleware.js"),"utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"");
+const {isPublic,onRequest}=new Function("routes","config",mw+"\nreturn {isPublic,onRequest};")(routes,pub);
+for(const p of ["/","/index.html","/engine.js","/manifest.webmanifest","/robots.txt","/sitemap.xml","/og.png","/favicon.ico"])ok(isPublic(p),`${p} is served`);
+for(const p of ["/README.md","/README","/.planning/rulings.md","/tests/qc.js","/functions/_middleware.js","/_routes.json","/dawn-publish.json","/.github/workflows/check.yml","/engine.js.map","/engine"])ok(!isPublic(p),`${p} is not served`);
+const missing=routes.exclude.filter(p=>!fs.existsSync(path.join(root,p==="/"?"index.html":p==="/404"?"404.html":p)));
+ok(!missing.length,`every allowlisted path has a file (missing: ${missing.join(", ")||"none"})`);
+const visit=async(p,method="GET")=>{const asked=[];const res=await onRequest({request:new Request("https://nightwatcher.dawnstudio.app"+p,{method}),next:()=>new Response("site file"),
+  env:{ASSETS:{fetch:async u=>{asked.push(new URL(u).pathname);return new Response("not-found page");}}}});return{status:res.status,body:await res.text(),cache:res.headers.get("cache-control"),asked};};
+(async()=>{
+const open=await visit("/engine.js"),shut=await visit("/README.md?x=1"),head=await visit("/README.md","HEAD");
+ok(open.status===200&&open.body==="site file","a published path passes through");
+ok(shut.status===404&&shut.body==="not-found page"&&shut.asked.join()==="/404"&&shut.cache==="no-store","a repo-only path answers 404 with the site's own page, uncached, and its file is never read");
+ok(head.status===404&&head.body==="","HEAD on a repo-only path is 404 with no body");
 if(fails){console.error(`indexing gate: ${fails} failure(s)`);process.exit(1);}
 console.log("indexing gate: all checks passed");
+})().catch(e=>{console.error(e);process.exit(1);});
