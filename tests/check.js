@@ -5,7 +5,8 @@
  *  1. every monster / tower the engine uses exists in Dawn Glyph; terrain tuning keeps Dawn Map meanings;
  *  2. stages 1..500 generate valid routes with enough tower ground, a smooth difficulty curve (spikes only on
  *     milestones), affordable openings, one new thing per stage in chapter 1, and no 50-stage stretch of sameness;
- *  3. a greedy bot wins every playable stage, and doing nothing loses every one (no free wins, no walls).
+ *  3. a greedy bot wins every playable stage, and doing nothing loses every one (no free wins, no walls);
+ *  4. the rules a bot run cannot pin: what a build, undo, upgrade and sale cost, damage, splash, slow, terrain, leaks, stars.
  * Run: node tests/check.js
  */
 "use strict";
@@ -56,6 +57,65 @@ function bot(E, st, mode) {
     if (++tick % 30 === 0) spend();
   }
   return { won: G.phase === "won", stars: G.stars(), gate: G.gate, towers: G.towers.length, t: Math.round(t) };
+}
+
+/* The rules on a hand-made stage: a straight path along row 2, so every number below can be worked out by hand. */
+function rules(E) {
+  const is = (got, want, m) => { if (got !== want) fail(`rules: ${m}: got ${got}, want ${want}`); };
+  const near = (got, want, m) => { if (!(Math.abs(got - want) < 1e-6)) fail(`rules: ${m}: got ${got}, want ${want}`); };
+  const game = o => E.createGame(Object.assign({ n: 1, cols: 12, rows: 6, pts: [[0, 2], [11, 2]], terrain: {}, startJade: 1000, gateHp: 20, speedMul: 1,
+    waves: [{ groups: [["neko", 1, 0.5]], hpMul: 1 }, { groups: [["neko", 1, 0.5]], hpMul: 1 }] }, o));
+  const run = (G, until, max = 120) => { let t = 0; while (!until() && t < max) { G.step(1 / 60); t += 1 / 60; } return until(); };
+  const { arrow, flame, frost } = E.TOWERS;
+
+  // money: every path a player's jade can take
+  let G = game();
+  is(G.canBuild(3, 2), false, "build on the path"); is(G.canBuild(-1, 0), false, "build off the board"); is(G.canBuild(12, 0), false, "build past the edge");
+  const a = G.build("arrow", 3, 1);
+  is(G.jade, 1000 - arrow.cost, "a build costs its price"); is(G.build("frost", 3, 1), null, "build on a tower"); is(G.jade, 1000 - arrow.cost, "a refused build is free");
+  is(G.undo(), true, "undo before the wave"); is(G.jade, 1000, "undo gives the full price back"); is(G.towers.length, 0, "undo removes the tower"); is(G.undo(), false, "undo twice");
+  const b = G.build("arrow", 3, 1), up1 = G.upCost(b);
+  is(G.upgrade(b), true, "upgrade"); is(G.jade, 1000 - arrow.cost - up1, "an upgrade costs its price"); is(G.canUndo(), false, "undo after an upgrade");
+  const up2 = G.upCost(b); G.upgrade(b);
+  is(b.lv, 3, "two upgrades reach level 3"); is(G.upCost(b), null, "no price past level 3"); is(G.upgrade(b), false, "upgrade past level 3");
+  is(G.invested(b), arrow.cost + up1 + up2, "invested = everything paid"); is(G.dmg(b), Math.round(arrow.dmg * E.UPG_DMG[2]), "level 3 damage");
+  const purse = G.jade, back = G.sellValue(b);
+  if (!(back > 0 && back < G.invested(b))) fail(`rules: a sale must return part of the price, not ${back} of ${G.invested(b)}`);
+  is(G.sell(b), true, "sell"); is(G.jade, purse + back, "a sale pays the shown value"); is(G.sell(b), false, "sell twice"); is(G.jade, purse + back, "a second sale pays nothing"); is(G.sell(a), false, "sell an undone tower");
+  G = game({ startJade: arrow.cost - 1 }); is(G.build("arrow", 3, 1), null, "build without the jade"); is(G.jade, arrow.cost - 1, "jade after an unaffordable build");
+  G = game({ startJade: arrow.cost }); is(G.upgrade(G.build("arrow", 3, 1)), false, "upgrade without the jade"); is(G.jade, 0, "jade never goes negative");
+  G = game(); G.build("arrow", 3, 5); G.startWave(); is(G.canUndo(), false, "undo once the wave runs"); is(G.startWave(), false, "start a wave during a wave");
+  G.build("arrow", 5, 5); is(G.canUndo(), false, "undo a tower built mid-wave");
+
+  // ground: water and rock refuse towers as Dawn Map says, highland adds range
+  G = game({ terrain: { "3,1": "water", "4,1": "highland", "5,1": "rock" } });
+  for (const [k, c] of [["water", 3], ["highland", 4], ["rock", 5]]) is(G.canBuild(c, 1), !!DawnMap.TERRAIN[k].build, `build on ${k}`);
+  near(G.range(G.build("arrow", 4, 1)) - G.range(G.build("arrow", 7, 1)), E.TERRAIN_TUNING.highland.rangeAdd, "highland range");
+
+  // speed: a ford slows walkers and carries swimmers
+  const walked = (type, terrain, speedMul = 1) => { const g = game({ terrain, speedMul, waves: [{ groups: [[type, 1, 0.5]], hpMul: 1 }] }); g.startWave(); run(g, () => g.mons.length); const d = g.mons[0].dist; g.step(0.05); return g.mons[0].dist - d; };
+  const ford = { "0,2": "water", "1,2": "water" };
+  near(walked("neko", ford) / walked("neko", {}), E.TERRAIN_TUNING.water.groundSpeedMul, "walker speed in water");
+  near(walked("kappa", ford) / walked("kappa", {}), E.TERRAIN_TUNING.water.aquaticSpeedMul, "swimmer speed in water");
+
+  // combat: reward, slow, splash
+  G = game(); G.build("arrow", 2, 1); G.build("arrow", 2, 3); let paid = 0; G.fx = { kill: (m, r) => { paid += r; } };
+  let before = G.jade; G.startWave(); is(run(G, () => G.phase === "build"), true, "a cleared wave returns to building");
+  is(G.kills, 1, "one kill"); is(paid, E.MONS.neko.reward, "kill reward"); is(G.jade, before + paid + E.waveBonus(1), "jade = kill reward + wave bonus"); is(G.gate, 20, "no leak, no gate damage");
+  G = game({ waves: [{ groups: [["oni", 1, 0.5]], hpMul: 1 }] }); G.build("frost", 1, 1); let hitOn = null; G.fx = { hit: m => { hitOn = hitOn || m; } }; G.startWave(); run(G, () => hitOn);
+  if (!hitOn) fail("rules: frost never hit"); else { is(hitOn.slowF, frost.slow, "frost slow"); const d = hitOn.dist; G.step(0.05); near(hitOn.dist - d, E.MONS.oni.speed * 1.25 * 0.05 * (1 - frost.slow), "slowed walk"); }
+  const reach = type => { const g = game({ waves: [{ groups: [["oni", 4, 0.1]], hpMul: 1 }] }), n = []; g.build(type, 2, 1); g.fx = { hit: (m, pr) => { if (!n.length || n[0] === pr) n.push(pr); } }; g.startWave(); run(g, () => n.length); return n.length; };
+  is(reach("arrow"), 1, "an arrow hits one monster"); if (reach("flame") < 2) fail("rules: a flame shot must splash on a crowd");
+  if (!(flame.splash > 0)) fail("rules: flame has no splash");
+
+  // the gate: a leak costs its gate damage; zero ends the round and freezes it
+  G = game({ waves: [{ groups: [["oni", 1, 0.5]], hpMul: 1 }] }); G.startWave(); run(G, () => G.over);
+  is(G.phase, "won", "surviving the last wave wins, leak or not"); is(G.gate, 20 - E.MONS.oni.gate, "leak damage"); is(G.leaks, 1, "leak count"); is(G.stars(), 2, "a scratched gate is not 3 stars");
+  const starsAt = hp => { G.gate = hp; return G.stars(); };
+  is(starsAt(20), 3, "stars on a full gate"); is(starsAt(10), 2, "stars at half gate"); is(starsAt(9), 1, "stars under half");
+  G = game({ gateHp: 1, waves: [{ groups: [["orochi", 1, 0.5]], hpMul: 1 }] }); const t0 = G.build("arrow", 0, 5); let ends = 0; G.fx = { end: w => { ends++; is(w, false, "end result"); } }; G.startWave(); run(G, () => G.over);
+  is(G.phase, "lost", "a dead gate loses"); is(G.gate, 0, "the gate stops at 0"); is(G.stars(), 0, "no stars for a loss");
+  before = G.jade; G.step(1); is(ends, 1, "one end"); is(G.sell(t0), false, "sell after the end"); is(G.upgrade(t0), false, "upgrade after the end"); is(G.build("arrow", 5, 5), null, "build after the end"); is(G.startWave(), false, "wave after the end"); is(G.jade, before, "jade after the end");
 }
 
 (async () => {
@@ -143,6 +203,8 @@ function bot(E, st, mode) {
   if (restLoss) fail(`rest: greedy bot lost ${restLoss} stage(s) — the gentle tier is not gentle`);
   if (!(hellStars < watchStars && hellLoss >= 3)) fail(`hell is not a real top tier: bot stars ${hellStars} vs ${watchStars}, losses ${hellLoss}/20 (want >=3)`);
   ok(`difficulty: hell = HP x${H.hp}, speed x${H.speed}, campfire ${H.gateHp}, jade x${H.jade}; greedy bot ${watchStars}★ on ${E.DEFAULT_MODE} vs ${hellStars}★ / ${hellLoss} losses on 地獄, rest never lost`);
+  // 4. the rules, one number at a time
+  const was = fails; rules(E); if (fails === was) ok("rules: build, undo, upgrade, sell, terrain, slow, splash, rewards, leaks and stars on a hand-made stage");
   if (fails) { console.log(`check: ${fails} failure(s)`); process.exit(1); }
   console.log("check ok");
 })().catch(e => { console.log("FAIL " + (e.stack || e)); process.exit(1); });

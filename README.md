@@ -35,6 +35,7 @@ Baseline commit = 2026-11-30 線上網站的 byte-identical 快照。
 
 ## 檢查
 
+- `node tests/indexing.test.js` — canonical／robots／sitemap，以及 JadeFall 系列名先行（title、og／twitter title、manifest、兩份 README），於 CI 執行。
 - `node tests/affordance.test.js` — 按鈕只有一個來源（`index.html` 內的 `.btn` + variant；新外觀須為 `.btn.<name>` variant，絕不自立 class），而每個長按動作均有可見按鈕（conv-676/677），於 CI 執行。
 - `node tests/popup.test.js` — 在 popup 以外按下即會關閉 popup（conv-679），於 CI 執行。新 overlay 須加入 `index.html` 的 `CLOSE_BTN`（附自身的關閉按鈕），或帶有 `data-must-answer="<reason>"`。`node tests/qc.js --pop` 會在真實的 320px 頁面上按壓測試。
 - **主題（canon conv-742）：** 首次開啟為 dark，設定內可切換 cream light theme，選擇存於 `dawn-theme`（共用 [@dawn-studio/theme](https://dawnstudio.app/lib/dawn-theme/v1/dawn-theme.js)）。場景、HUD 及操作鍵在兩個 theme 皆為 dark。測試：`node tests/theme.test.js`。
