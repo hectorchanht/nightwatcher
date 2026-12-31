@@ -16,4 +16,5 @@ jobs:
       - run: node tests/icon-law.test.js
       - run: node tests/affordance.test.js
       - run: node tests/popup.test.js
+      - run: node tests/theme.test.js
       - run: node tests/check.js

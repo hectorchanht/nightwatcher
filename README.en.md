@@ -37,6 +37,7 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 
 - `node tests/affordance.test.js` — one button source (`.btn` + variants in `index.html`; a new look is a `.btn.<name>` variant, never its own class) and a visible button for every long-press action (conv-676/677), in CI.
 - `node tests/popup.test.js` — popups close on a press outside them (conv-679), in CI. A new overlay goes into `CLOSE_BTN` in `index.html` (its own close button), or carries `data-must-answer="<reason>"`. `node tests/qc.js --pop` presses them on a real 320px page.
+- **Themes (canon conv-742):** dark opens first; the settings switch to a cream light theme, kept in `dawn-theme` through the shared [@dawn-studio/theme](https://dawnstudio.app/lib/dawn-theme/v1/dawn-theme.js). The scene, the HUD and the play controls are dark in both. Test: `node tests/theme.test.js`.
 - `node tests/icon-law.test.js` — static half of the icon law, in CI. The rendered half is in `tests/qc.js`.
 
 - `node tests/check.js` — shared libs reachable, identity and terrain tuning consistent, stages 1–500 valid (routes, tower ground, smooth difficulty, one new thing per stage), a greedy bot wins every playable stage and doing nothing loses each one. Runs in CI.

@@ -27,12 +27,27 @@
 <script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js"></script>
 <script src="https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js"></script>
 <script src="engine.js"></script>
+<script>try{var t=localStorage.getItem("dawn-theme");if(["dark","light"].indexOf(t)<0){t="dark";}var r=document.documentElement;r.setAttribute("data-theme",t);r.style.colorScheme=({"dark":"dark","light":"light"}[t]||"light");var m=document.querySelector('meta[name="theme-color"]');if(m){var col=({"dark":"#0d1512","light":"#f8f3e6"}[t]||{"dark":"#0d1512","light":"#f8f3e6"}["dark"]);if(col)m.setAttribute("content",col);}var fav=({}[t]);if(fav){var l=document.querySelector('link[rel="icon"]');if(l)l.href=fav;}}catch(e){}</script>
 <style>
 :root{
   --bg:#0d1512; --panel:#16211c; --panel2:#1c2b23; --line:#33503f;
   --jade:#3ecf8e; --jade-dim:#1f7a54; --bronze:#c9a35c; --bronze-d:#8a6d35;
   --ink:#eef6f0; --ink2:#a9c4b2; --danger:#ff6b57; --fire:#ff8a3d; --water:#4dc3ff; --gold:#ffd34d;
+  --wood:#7ee06b; --earth:#d8b36a; --well:#0d1512; --edge:#33503f; --map:#0b1310; --node:#121c17; --prize:#2b2413; --prize-ink:#ffd34d;
 }
+/* light theme: the menu, wave, tower and result sheets and the saga map. The board, the HUD, the controls and the tower tray are painted dark in both themes */
+:root[data-theme="light"] :is(.sheet,.saga-inner){
+  --panel:#f8f3e6; --panel2:#eee7d4; --line:#a9b39c;
+  --jade:#0f6e49; --bronze:#7d5a1c; --bronze-d:#b08d4c;
+  --ink:#17241d; --ink2:#4a6053; --danger:#a8321f; --fire:#a84a0c; --water:#0b6191; --gold:#8a6200;
+  --wood:#2f6d1f; --earth:#7a5a18; --well:#fdfaf2; --edge:#a9b39c; --map:#f8f3e6; --node:#eee7d4; --prize:#f6e6b4; --prize-ink:#5f4400;
+  color:var(--ink);
+}
+.saga-inner{background:var(--map)}
+/* tower art has white strokes: it keeps its dark tile, as on the cards */
+:root[data-theme="light"] .towerinfo>svg{--gold:#ffd34d;--fire:#ff8a3d;--water:#4dc3ff;--wood:#7ee06b;--earth:#d8b36a;background:#0d1512;border-radius:14px;padding:7px;box-sizing:border-box}
+.menu-row #themeBtn{width:44px;flex:none;margin:0;padding:0}
+:root[data-theme="light"] #themeBtn .moon,:root:not([data-theme="light"]) #themeBtn .sun{display:none}
 *{box-sizing:border-box}
 html,body{margin:0;padding:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC",system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 .pix{font-family:"DotGothic16","Noto Sans TC",monospace;letter-spacing:.03em}
@@ -113,7 +128,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .towerinfo{display:flex;flex-direction:column;align-items:center;gap:10px}
 .towerinfo .ts-detail{justify-content:center;margin:0}
 .towerinfo p{margin:0}
-.spill{font-size:12px;font-weight:700;background:#0d1512;border:1px solid var(--line);border-radius:999px;padding:3px 8px;white-space:nowrap}
+.spill{font-size:12px;font-weight:700;background:var(--well);border:1px solid var(--line);border-radius:999px;padding:3px 8px;white-space:nowrap}
 /* Overlays */
 .overlay{position:fixed;inset:0;background:rgba(5,9,7,.8);display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
 .overlay.show{display:flex}
@@ -136,7 +151,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .stars svg:nth-child(2){animation-delay:.18s}.stars svg:nth-child(3){animation-delay:.36s}
 @keyframes starPop{from{transform:scale(.2);opacity:0}to{transform:none;opacity:1}}
 .ritem{display:flex;justify-content:space-between;align-items:center;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 11px;margin-bottom:6px;font-weight:700;font-size:14px;animation:rewardPop .38s cubic-bezier(.2,1.4,.4,1) both}
-.ritem.total{border-color:var(--gold);background:#2b2413;color:var(--gold)}
+.ritem.total{border-color:var(--gold);background:var(--prize);color:var(--prize-ink)}
 @keyframes rewardPop{from{opacity:0;transform:translateY(10px) scale(.95)}to{opacity:1;transform:none}}
 .endbtns{display:flex;gap:8px}.endbtns .btn{flex:1}
 /* Saga map */
@@ -147,9 +162,9 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .saga-scroll{flex:1;overflow-y:auto;position:relative}
 .saga-track{position:relative;margin:0 auto;width:100%}
 .saga-track svg.route{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
-.node{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid var(--line);background:#121c17;font-weight:900;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
+.node{position:absolute;width:58px;height:58px;margin:-29px 0 0 -29px;border-radius:50%;border:3px solid var(--line);background:var(--node);font-weight:900;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0}
 .node.done{background:var(--jade-dim);border-color:var(--jade);color:#eafff3}
-.node.cur{border-color:var(--gold);background:#2b2413;color:var(--gold);animation:nodePulse 1.3s ease-in-out infinite}
+.node.cur{border-color:var(--gold);background:var(--prize);color:var(--prize-ink);animation:nodePulse 1.3s ease-in-out infinite}
 .node.locked{opacity:.55;cursor:default}
 .node.mile{width:72px;height:72px;margin:-36px 0 0 -36px}
 .node .nst{position:absolute;bottom:-17px;display:flex;gap:1px}
@@ -226,7 +241,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
   <div class="sheet" id="menuSheet">
     <h2 data-i="menu"></h2>
     <div class="menu-row"><span data-g="language" data-c="#a9c4b2" data-s="22"></span>
-      <select id="langSel" aria-label="Language / 語言 / 言語 / 언어"><option value="zh">繁體中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select></div>
+      <select id="langSel" aria-label="Language / 語言 / 言語 / 언어"><option value="zh">繁體中文</option><option value="en">English</option><option value="ja">日本語</option><option value="ko">한국어</option></select><button type="button" id="themeBtn" class="btn" role="switch" aria-checked="false" aria-label="淺色主題 · Light theme"><svg class="moon" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401"/></svg><svg class="sun" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg></button></div>
     <div class="diffbar inmenu" id="diffMenu" role="group"></div>
     <p class="diffnote" id="diffNote" role="status"></p>
     <label class="menu-row" for="anOpt"><!-- words stay (icon law reason on record): a consent switch must say what is shared --><span class="lead"><span data-g="data" data-c="#a9c4b2" data-s="22"></span><span data-i="anopt" data-design-lint="skip"></span></span><input type="checkbox" id="anOpt" checked></label>
@@ -358,7 +373,9 @@ var LANGS=["zh","en","ja","ko"],LANG_KEY="yu-jiang-lang";
 var lang=(function(){try{var s=localStorage.getItem(LANG_KEY);if(LANGS.indexOf(s)>=0)return s;}catch(e){}return "zh";})();
 function t(k,p){var s=(I[lang]&&I[lang][k])||I.en[k]||k;if(p)Object.keys(p).forEach(function(x){s=s.replace("{"+x+"}",p[x]);});return s;}
 function gname(id){return DG.name(id,lang);}
-function svg(id,size,color,title){return DG.svg(id,{size:size||20,color:color,title:title});}
+// glyph colours that are page tokens follow the theme; the canvas keeps its own hexes
+var TOKEN={"#eef6f0":"--ink","#a9c4b2":"--ink2","#3ecf8e":"--jade","#c9a35c":"--bronze","#ffd34d":"--gold","#ff6b57":"--danger","#ff8a3d":"--fire","#4dc3ff":"--water","#7ee06b":"--wood","#d8b36a":"--earth","#33503f":"--line"};
+function svg(id,size,color,title){return DG.svg(id,{size:size||20,color:TOKEN[color]?"var("+TOKEN[color]+")":color,title:title});}
 function paintGlyphs(root){(root||document).querySelectorAll("[data-g]").forEach(function(el){el.innerHTML=svg(el.getAttribute("data-g"),+el.getAttribute("data-s")||20,el.getAttribute("data-c")||undefined);});}
 
 /* ============ SAVE (saga progress) ============ */
@@ -622,7 +639,7 @@ function openSaga(){
   var tr=$("sagaTrack"),n=E.CHAPTER_SIZE,gap=86,H=(n+1)*gap+80,w=Math.min(520,window.innerWidth),cur=currentStage();
   tr.style.height=H+"px";
   var pos=[];for(var i=1;i<=n;i++){pos.push({x:w/2+Math.sin(i*0.9)*w*0.28,y:H-50-(i-1)*gap});}
-  var route='<svg class="route" viewBox="0 0 '+w+' '+H+'" preserveAspectRatio="none"><path d="'+pos.map(function(p,i){return(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1);}).join(" ")+'" fill="none" stroke="#33503f" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round"/></svg>';
+  var route='<svg class="route" viewBox="0 0 '+w+' '+H+'" preserveAspectRatio="none"><path d="'+pos.map(function(p,i){return(i?"L":"M")+p.x.toFixed(1)+" "+p.y.toFixed(1);}).join(" ")+'" fill="none" style="stroke:var(--line)" stroke-width="6" stroke-dasharray="2 12" stroke-linecap="round"/></svg>';
   var html=route;
   pos.forEach(function(p,i){var s=i+1,done=!!SAVE.stars[s],locked=s>Math.max(SAVE.unlocked,1)||s>E.PLAYABLE,isCur=s===cur&&!done,mile=E.isMilestone(s);
     var cls="node"+(done?" done":"")+(isCur?" cur":"")+(locked?" locked":"")+(mile?" mile":"");
@@ -825,6 +842,11 @@ requestAnimationFrame(frame);
 .dawn-redeem .dr-msg{flex:1 1 100%;min-width:0;word-break:break-word;opacity:.95}
 .dawn-redeem .dr-msg.ok{color:#9fe08a}.dawn-redeem .dr-msg.bad{color:#ff9d8a}
 .dawn-redeem .dr-state{display:flex;flex:1}
+/* light theme: the redeem box sits in a light panel */
+:root[data-theme="light"] .dawn-redeem{border-color:var(--edge);background:transparent}
+:root[data-theme="light"] .dawn-redeem input{border-color:var(--edge);background:var(--well)}
+:root[data-theme="light"] .dawn-redeem button{border-color:var(--edge);background:var(--well)}
+:root[data-theme="light"] .dawn-redeem .dr-msg.ok{color:#2c6b1c}:root[data-theme="light"] .dawn-redeem .dr-msg.bad{color:#9c2f18}
 </style>
 <script>
 (function(){
@@ -846,17 +868,17 @@ var box=null,msgEl=null,lastLang=null;
 function render(msg,kind){
  var t=S[curLang()];lastLang=curLang();if(!box)return;
  box.innerHTML="";
- var lab=document.createElement("span");lab.className="dr-label";lab.innerHTML=glyph("redeem","#c9a35c",22);box.appendChild(lab);
+ var lab=document.createElement("span");lab.className="dr-label";lab.innerHTML=glyph("redeem","var(--bronze)",22);box.appendChild(lab);
  if(unlocked()){
-   var st=document.createElement("span");st.className="dr-state";st.innerHTML=glyph("check","#9fe08a",20);st.setAttribute("role","img");st.setAttribute("aria-label",t.on);st.title=t.on;box.appendChild(st);
-   var cl=document.createElement("button");cl.type="button";cl.id="dawnRedeemClear";cl.innerHTML=glyph("close","#eef6f0",18);cl.setAttribute("aria-label",t.clear);cl.title=t.clear;
+   var st=document.createElement("span");st.className="dr-state";st.innerHTML=glyph("check","var(--jade)",20);st.setAttribute("role","img");st.setAttribute("aria-label",t.on);st.title=t.on;box.appendChild(st);
+   var cl=document.createElement("button");cl.type="button";cl.id="dawnRedeemClear";cl.innerHTML=glyph("close","var(--ink)",18);cl.setAttribute("aria-label",t.clear);cl.title=t.clear;
    cl.addEventListener("click",function(){try{localStorage.removeItem(FLAG);}catch(e){}fire();render(S[curLang()].cleared,"ok");scanPacks();});
    box.appendChild(cl);
  }else{
    var inp=document.createElement("input");inp.id="dawnRedeemInput";inp.type="text";inp.placeholder="· · · ·";inp.title=t.ph;inp.autocomplete="off";inp.setAttribute("aria-label",t.label);
    inp.addEventListener("keydown",function(ev){if(ev.key==="Enter"){ev.preventDefault();go();}});
    box.appendChild(inp);
-   var btn=document.createElement("button");btn.type="button";btn.id="dawnRedeemBtn";btn.innerHTML=glyph("check","#eafff3",18);btn.setAttribute("aria-label",t.btn);btn.title=t.btn;
+   var btn=document.createElement("button");btn.type="button";btn.id="dawnRedeemBtn";btn.innerHTML=glyph("check","var(--ink)",18);btn.setAttribute("aria-label",t.btn);btn.title=t.btn;
    btn.addEventListener("click",go);box.appendChild(btn);
    function go(){var v=(inp.value||"").trim().toUpperCase();if(v==="DAWN222"){try{localStorage.setItem(FLAG,"1");}catch(e){}fire();render(S[curLang()].ok,"ok");scanPacks();}else{render(S[curLang()].bad,"bad");}}
  }
@@ -1273,5 +1295,15 @@ setTimeout(mount,600);setTimeout(mount,1800);
 if(window.DA){DA.init({game:'nightwatcher',version:'nightwatcher-v2.1-20261207'});}
 </script>
 <script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token": "b378318d057440a7a6bae24ecde52416"}'></script>
+<!-- LIGHT / DARK: the shared @dawn-studio/theme, loaded by URL only. Dark opens first, a saved choice wins (first script in <head>).
+     The painted scene, the HUD and the play controls are dark in both themes; menus, settings and text panels follow the theme. -->
+<script type="module">
+import { applyTheme, nextTheme, parseTheme, readTheme } from "https://dawnstudio.app/lib/dawn-theme/v1/dawn-theme.js";
+const THEME = { colors: { dark: "#0d1512", light: "#f8f3e6" } }, btn = document.getElementById("themeBtn");
+const show = () => btn.setAttribute("aria-checked", String(readTheme(THEME) === "light"));
+btn.addEventListener("click", () => { applyTheme(nextTheme(readTheme(THEME)), THEME); show(); });
+addEventListener("storage", (e) => { if (e.key === "dawn-theme") { applyTheme(parseTheme(e.newValue), THEME); show(); } }); // another tab
+show();
+</script>
 </body>
 </html>
