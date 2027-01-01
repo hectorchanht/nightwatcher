@@ -23,7 +23,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <!-- Shared Dawn libs: one identity for every Dawn game, loaded from the shared host, never copied in -->
-<script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js?v=1.4.0"></script>
+<script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js?v=1.15.0"></script>
 <script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js"></script>
 <script src="https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js"></script>
 <script src="engine.js"></script>
@@ -98,7 +98,7 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 /* The one button source: a new look is a .btn variant here, never a class of its own (tests/affordance.test.js) */
 .btn[hidden]{display:none}
 .btn.icon{width:40px;height:36px;min-height:0;background:var(--panel);padding:0;gap:4px}
-.btn.undo{position:absolute;right:54px;top:4px;z-index:5;width:44px;height:44px;padding:0;background:rgba(18,28,23,.95);border-color:var(--bronze-d);color:var(--gold)}
+.btn.undo{position:absolute;right:54px;top:4px;z-index:5;width:44px;height:44px;padding:0;background:rgba(18,28,23,.95);border-color:var(--bronze-d);color:var(--ink)}
 .btn.wave{flex:0 1 auto;min-width:54px;justify-content:flex-start;background:var(--panel);padding:0 8px;overflow:hidden}
 .btn.wave .nw{display:inline-flex;align-items:center;gap:1px;font-size:12px;font-weight:900;color:var(--ink2)}
 .btn.diff{min-height:48px;border-width:2px;gap:0;padding:2px 4px}
@@ -207,7 +207,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
       <canvas id="game"></canvas>
       <div class="dawnline" aria-hidden="true"><i id="dawnFill"></i></div>
       <div class="board-hint" id="boardHint" role="img" hidden></div>
-      <button class="btn undo" id="undoBtn" type="button" hidden><span data-g="undo" data-c="#ffd34d" data-s="22"></span></button>
+      <button class="btn undo" id="undoBtn" type="button" hidden><span data-g="undo" data-c="#eef6f0" data-s="22"></span></button>
       <div class="board-banner" id="boardBanner" aria-hidden="true"><div class="bb-main pix" id="bbMain"></div><div class="bb-sub" id="bbSub"></div></div>
     </div>
   </main>
