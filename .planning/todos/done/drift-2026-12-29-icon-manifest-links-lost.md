@@ -15,3 +15,7 @@ The browser never reads the manifest, so the declared app name, icons and standa
 ## Suggested fix
 
 Restore the six tags from `git show 29c8686:index.html` (lines 7-12), after checking theme-color against the v2 background. Add a check to tests/indexing.test.js that index.html links the manifest, favicon and apple-touch-icon and that each target exists.
+
+## Done 2027-01-01
+
+The head links the favicons, apple-touch-icon and manifest again; `tests/indexing.test.js` checks each link and its file.

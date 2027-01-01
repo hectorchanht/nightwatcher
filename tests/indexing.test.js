@@ -24,6 +24,11 @@ ok(!/document\.title\s*=[^=]/.test(live+fs.readFileSync(path.join(root,"engine.j
 const manifest=JSON.parse(fs.readFileSync(path.join(root,"manifest.webmanifest"),"utf8"));
 ok(manifest.name===LABEL,`manifest name is "${LABEL}" (got ${JSON.stringify(manifest.name)})`);
 ok(/^JadeFall 系列/.test(manifest.description||""),"manifest description opens with JadeFall 系列");
+// The head must link the manifest and the icons (commit 4dcf317 dropped all of them and no test noticed).
+for(const [rel,want] of [["manifest","/manifest.webmanifest"],["apple-touch-icon","/apple-touch-icon.png"],["icon","/favicon.ico"]]){
+  const hit=(live.match(/<link\b[^>]*>/g)||[]).some(t=>t.includes(`rel="${rel}"`)&&t.includes(`href="${want}"`));
+  ok(hit&&fs.existsSync(path.join(root,want)),`the page links ${want}`);
+}
 for(const f of ["README.md","README.en.md"]){
   // First paragraph after the H1 and the language switcher.
   const intro=fs.readFileSync(path.join(root,f),"utf8").split(/\r?\n/).find(l=>l.trim()&&!l.startsWith("#")&&!l.startsWith("**["))||"";
