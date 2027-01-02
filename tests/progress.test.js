@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 /* Saga progress: the player's save survives a win, a loss, a reload and a broken record.
- * Boots the page's own game script (index.html + engine.js) on a stub DOM: no browser, no network.
+ * Boots the page's own game script (index.html + engine.js) on a stub DOM, with the shared Dawn Save the page loads
+ * (live, or from DAWN_LIB_DIR=<dawn-studio>/lib). The record of the old game (nightwatcher-saga-v1) must move over and stay as it was.
  * The route comes from a stub Dawn Map, because progress does not depend on it (tests/check.js plays the real one).
  * Run: node tests/progress.test.js
  */
@@ -9,8 +10,9 @@ const fs = require("fs"), path = require("path"), vm = require("vm");
 let fails = 0;
 const check = (good, m) => { if (!good) fails++; console.log((good ? "ok   " : "FAIL ") + m); };
 const read = f => fs.readFileSync(path.join(__dirname, "..", f), "utf8");
-const engine = read("engine.js"), KEY = "nightwatcher-saga-v1", DIFF = "nightwatcher-difficulty";
-const page = [...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes("var SAVE_KEY="));
+let saveLib = "";
+const engine = read("engine.js"), KEY = "nightwatcher.save", OLD = "nightwatcher-saga-v1", DIFF = "nightwatcher-difficulty";
+const page = [...read("index.html").matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).find(s => s.includes("var STORE="));
 if (!page) { console.log("FAIL the game script is not in index.html"); process.exit(1); }
 
 const DawnMap = {
@@ -44,7 +46,7 @@ function boot(store, query = "") {
     document: { documentElement: element("html"), body: element("body"), getElementById: $, querySelector: s => $("q:" + s), querySelectorAll: () => [], createElement: () => element(""), addEventListener() {} }
   };
   w.window = w.self = w;
-  vm.createContext(w); vm.runInContext(engine, w); vm.runInContext(page, w);
+  vm.createContext(w); vm.runInContext(saveLib, w); vm.runInContext(engine, w); vm.runInContext(page, w);
   const game = () => w.__nw.game();
   return {
     game, stage: () => w.__nw.stage(), mode: () => w.__nw.mode(), $,
@@ -54,8 +56,12 @@ function boot(store, query = "") {
     act(a) { const b = { dataset: { act: a } }; $("endBtns").on.click.forEach(f => f({ target: { closest: () => b } })); }
   };
 }
-const save = s => JSON.parse(s[KEY] || "null");
-const seeded = (unlocked, stars) => ({ [KEY]: JSON.stringify({ v: 1, unlocked, stars }) });
+const save = s => JSON.parse(s[KEY] || '{"data":null}').data;
+const seeded = (unlocked, stars) => ({ [OLD]: JSON.stringify({ v: 1, unlocked, stars }) });
+
+(async () => {
+const SAVE_URL = (read("index.html").match(/https:\/\/dawnstudio\.app\/lib\/(dawn-save\/[^"?]+)/) || [])[1];
+saveLib = process.env.DAWN_LIB_DIR ? fs.readFileSync(path.join(process.env.DAWN_LIB_DIR, SAVE_URL), "utf8") : await (await fetch("https://dawnstudio.app/lib/" + SAVE_URL)).text();
 
 // a new player, then a win
 let store = {}, p = boot(store);
@@ -83,7 +89,13 @@ check(boot(store).stage() === 20, "a finished chapter reopens on stage 20, not o
 
 // a record the page cannot use starts a new save instead of a dead page
 for (const [what, bad] of [["broken JSON", "{oops"], ["another version", '{"v":2,"unlocked":9,"stars":{}}'], ["no stars", '{"v":1,"unlocked":9}'], ["null", "null"]])
-  check(boot({ [KEY]: bad }).stage() === 1, `save with ${what}: starts on stage 1`);
+  for (const k of [KEY, OLD]) check(boot({ [k]: bad }).stage() === 1, `${k} with ${what}: starts on stage 1`);
+
+// the shared save: the old record moves over untouched, a damaged save comes back from its backup
+store = seeded(6, { 1: 3, 2: 1 }); const was = store[OLD]; p = boot(store, "?stage=6"); p.end(true, 1);
+check(save(store).unlocked === 7 && save(store).stars[1] === 3 && save(store).stars[6] === 1 && store[OLD] === was, "the old record moves into the shared save; the old key is not changed");
+p = boot(store, "?stage=7"); p.end(true, 1); store[KEY] = "{oops";
+check(boot(store).stage() === 7, "a damaged save is restored from its backup");
 
 // difficulty is remembered, an unknown one falls back
 check(boot({ [DIFF]: "hell" }).game().gateMax === 10, "the saved difficulty deals the stage");
@@ -91,3 +103,4 @@ check(boot({ [DIFF]: "nightmare" }).mode() === "watch", "an unknown difficulty f
 
 if (fails) { console.log(`progress: ${fails} failure(s)`); process.exit(1); }
 console.log("progress ok");
+})().catch(e => { console.error(e); process.exit(1); });

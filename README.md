@@ -33,6 +33,12 @@ Baseline commit = 2026-11-30 線上網站的 byte-identical 快照。
 - 棋盤延伸至螢幕邊緣（佔 320×640 手機 >= 70 %）。塔 sheet 覆於棋盤下緣之上，絕不改變棋盤大小。任何 sheet 開啟時，回合均會暫停。
 - 欠缺的標誌須先加入共用的 Dawn Glyph lib，然後提升頁面中 lib URL 的 `?v=`（CDN 會讓手機保留舊 lib 達 4 h）。
 
+## 首課與存檔（2027-01-01）
+
+- 首課用共用的 Dawn Teach：新玩家先起塔，再開第一波；升級待首次夠玉才教。提示條只在兩波之間出現，印明場上 0 隻怪；塔未起好（或未跳過教學）之前，第一波不會開始。每步只教一次，有舊紀錄的玩家不教。規格：dawn-ai `canon/Fleet-Mode-Specs.md`。測試：`node tests/qc.js --lesson`。
+- 進度由共用的 Dawn Save 保存（key `nightwatcher.save`，附備份）。舊 key `nightwatcher-saga-v1` 只讀入一次，原檔不改。測試：`node tests/progress.test.js`。
+- 敗陣結算列出衝破防線的怪物及數目。
+
 ## 檢查
 
 - `node tests/indexing.test.js` — canonical／robots／sitemap，以及 JadeFall 系列名先行（title、og／twitter title、manifest、兩份 README），於 CI 執行。

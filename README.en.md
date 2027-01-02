@@ -33,6 +33,12 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 - The board bleeds to the screen edges (>= 70 % of a 320×640 phone). The tower sheet lies over the board's bottom edge and never resizes it. Any open sheet holds the round.
 - A missing sign goes into the shared Dawn Glyph lib first, then the page's `?v=` on the lib URL is bumped (the CDN lets phones keep the old lib for 4 h).
 
+## First lesson and save (2027-01-01)
+
+- The first lesson uses the shared Dawn Teach: a new player builds a tower, then calls the first wave; the upgrade is taught the first time there is jade for one. The bar shows only between waves and prints 0 beasts: the first wave does not start before a tower stands (or the lesson is skipped). Each step is taught once; a player with a record is not taught. Spec: dawn-ai `canon/Fleet-Mode-Specs.md`. Test: `node tests/qc.js --lesson`.
+- Progress is kept by the shared Dawn Save (key `nightwatcher.save`, with a backup). The old key `nightwatcher-saga-v1` is read once and never changed. Test: `node tests/progress.test.js`.
+- A lost night lists the beasts that broke through, with their number.
+
 ## Checks
 
 - `node tests/indexing.test.js` — canonical / robots / sitemap, plus the JadeFall series name first (title, og/twitter title, manifest, both READMEs), in CI.

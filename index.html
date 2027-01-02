@@ -31,6 +31,8 @@
 <script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js?v=1.16.0"></script>
 <script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js?v=1.1.0"></script>
 <script src="https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js"></script>
+<script src="https://dawnstudio.app/lib/dawn-save/v1/dawn-save.js"></script>
+<script src="https://dawnstudio.app/lib/dawn-teach/v1/dawn-teach.js?v=1.1.0"></script>
 <script src="engine.js"></script>
 <script>try{var t=localStorage.getItem("dawn-theme");if(["dark","light"].indexOf(t)<0){t="dark";}var r=document.documentElement;r.setAttribute("data-theme",t);r.style.colorScheme=({"dark":"dark","light":"light"}[t]||"light");var m=document.querySelector('meta[name="theme-color"]');if(m){var col=({"dark":"#0d1512","light":"#f8f3e6"}[t]||{"dark":"#0d1512","light":"#f8f3e6"}["dark"]);if(col)m.setAttribute("content",col);}var fav=({}[t]);if(fav){var l=document.querySelector('link[rel="icon"]');if(l)l.href=fav;}}catch(e){}</script>
 <style>
@@ -67,7 +69,7 @@ svg.dg{display:block;flex:none}
 .mapbtn{margin-left:auto;flex:none}
 .stagechip{font-weight:900;font-size:14px;line-height:1;color:var(--bronze);white-space:nowrap}
 .stagechip[data-mode=hell]{color:var(--danger)}.stagechip[data-mode=rest]{color:var(--jade)}
-.stat.bump{animation:statBump .5s ease-out}
+.stat.bump,.teach.bump{animation:statBump .5s ease-out}
 @keyframes statBump{0%{transform:scale(1)}35%{transform:scale(1.14);border-color:var(--gold)}100%{transform:scale(1)}}
 /* GAME FOCUS LOCK (shared Dawn Focus Lock): top-right corner of the board, game palette */
 .board-frame{--dfl-on:var(--jade);--dfl-on-ink:#08130d}
@@ -87,6 +89,8 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .dawnline i{display:block;height:100%;width:0;background:linear-gradient(90deg,#274b63,#c9a35c,#ffd34d);transition:width .5s}
 .board-hint{position:absolute;left:6px;top:8px;z-index:4;background:rgba(10,15,13,.82);border:1px solid var(--line);padding:5px 10px;border-radius:999px;pointer-events:none;display:flex;align-items:center;gap:6px}
 .board-hint[hidden]{display:none}
+.teach{position:absolute;left:6px;top:8px;z-index:5;pointer-events:none}
+.teach:has(.dtc:not([hidden])) ~ .board-hint{top:58px}
 .board-hint .cell{width:18px;height:18px;border-radius:4px;border:2px dashed var(--jade);background:rgba(62,207,142,.2)}
 .board-banner{position:absolute;inset:0;z-index:7;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;opacity:0;text-align:center;padding:0 16px}
 .board-banner.show{animation:bannerIn 2.1s cubic-bezier(.2,.9,.25,1) forwards}
@@ -194,7 +198,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
 }
 @media (prefers-reduced-motion:reduce){
   .board-banner.show{animation-duration:.4s}
-  .node.cur,.stars svg,.ritem,.towersheet,.stat.bump{animation:none}
+  .node.cur,.stars svg,.ritem,.towersheet,.stat.bump,.teach.bump{animation:none}
 }
 </style>
 <script src="https://dawnstudio.app/lib/dawn-lang/v1/dawn-lang.js" data-langs="zh,en,ja,ko" data-key="yu-jiang-lang"></script>
@@ -214,6 +218,7 @@ button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid 
     <div class="board-frame" id="boardFrame">
       <canvas id="game"></canvas>
       <div class="dawnline" aria-hidden="true"><i id="dawnFill"></i></div>
+      <div class="teach" id="teach"></div>
       <div class="board-hint" id="boardHint" role="img" hidden></div>
       <button class="btn undo" id="undoBtn" type="button" hidden><span data-g="undo" data-c="#eef6f0" data-s="22"></span></button>
       <div class="board-banner" id="boardBanner" aria-hidden="true"><div class="bb-main pix" id="bbMain"></div><div class="bb-sub" id="bbSub"></div></div>
@@ -388,10 +393,14 @@ function svg(id,size,color,title){return DG.svg(id,{size:size||20,color:TOKEN[co
 function paintGlyphs(root){(root||document).querySelectorAll("[data-g]").forEach(function(el){el.innerHTML=svg(el.getAttribute("data-g"),+el.getAttribute("data-s")||20,el.getAttribute("data-c")||undefined);});}
 
 /* ============ SAVE (saga progress) ============ */
-var SAVE_KEY="nightwatcher-saga-v1";
-function loadSave(){try{var s=JSON.parse(localStorage.getItem(SAVE_KEY)||"null");if(s&&s.v===1&&s.stars)return s;}catch(e){}return{v:1,unlocked:1,stars:{}};}
-function writeSave(){try{localStorage.setItem(SAVE_KEY,JSON.stringify(SAVE));}catch(e){}}
-var SAVE=loadSave();
+// Kept by the shared Dawn Save under "nightwatcher.save"; the record of the old game is read once and left as it is.
+var SAVE_LOST={zh:"存檔功能載入唔到，閂咗頁進度就冇。",en:"Saving did not load. Your progress is lost when you close the page.",ja:"保存機能を読み込めません。ページを閉じると進行は消えます。",ko:"저장 기능을 불러오지 못했습니다. 페이지를 닫으면 진행이 사라집니다."};
+var STORE=window.DawnSave?DawnSave.open({key:"nightwatcher.save",version:1,defaults:{unlocked:1,stars:{}},
+  legacy:function(get){var d=JSON.parse(get("nightwatcher-saga-v1"));if(!d)return null;if(d.v!==1||!d.stars)throw new Error("unknown save");return{unlocked:d.unlocked,stars:d.stars};},
+  onStatus:function(){setTimeout(saveNotice,0);}}):null;
+var SAVE=STORE?STORE.data():{unlocked:1,stars:{}};
+function keep(fn){if(STORE){STORE.update(fn);SAVE=STORE.data();}else fn(SAVE);}
+function saveNotice(){var st=STORE?STORE.status():"unsaved";if(st!=="ok")toast((STORE?DawnSave.TEXT[st]:SAVE_LOST)[lang],6000);}
 function currentStage(){return Math.max(1,Math.min(SAVE.unlocked,E.PLAYABLE));}
 function totalStars(){return Object.keys(SAVE.stars).reduce(function(a,k){return a+SAVE.stars[k];},0);}
 
@@ -449,7 +458,7 @@ var FX={
   hit:function(m,pr,primary){impactFX(P(m.x),P(m.y),pr.type,primary,pr.splash);m.kbx=(m.kbx||0)+(m.x-pr.ox)*(m.boss?1:4);m.kby=(m.kby||0)+(m.y-pr.oy)*(m.boss?1:4);addText(P(m.x)+(Math.random()*16-8),P(m.y)-P(0.35),pr.dmg,"#ffffff",12);},
   impact:function(pr){impactFX(P(pr.lx),P(pr.ly),pr.type,true,pr.splash);},
   kill:function(m,rew){var c=EL[DG.get(m.type).element];V.dying.push({x:m.x,y:m.y,type:m.type,boss:m.boss,t:0,dur:m.boss?0.7:0.45});burst(P(m.x),P(m.y),c,m.boss?30:10);addText(P(m.x),P(m.y)-P(0.5),"+"+rew,c,m.boss?22:14,"jade");if(m.boss){V.shake=10;beep(90,0.3,"sawtooth",0.09);}else beep(300+Math.random()*200,0.05,"square",0.03);},
-  leak:function(m){var g=G.pts[G.pts.length-1];V.lunges.push({type:m.type,boss:m.boss,t:0,dur:m.boss?0.66:0.46});V.gateFlash=0.4;V.shake=Math.max(V.shake,m.boss?12:6);burst(P(g.x),P(g.y),"#c9a35c",m.boss?16:9,"splinter");addText(P(g.x),P(g.y)-P(0.7),"-"+E.MONS[m.type].gate,"#ff6b57",m.boss?22:17);beep(m.boss?70:140,0.15,"sawtooth",0.07);},
+  leak:function(m){V.broke[m.type]=(V.broke[m.type]||0)+1;var g=G.pts[G.pts.length-1];V.lunges.push({type:m.type,boss:m.boss,t:0,dur:m.boss?0.66:0.46});V.gateFlash=0.4;V.shake=Math.max(V.shake,m.boss?12:6);burst(P(g.x),P(g.y),"#c9a35c",m.boss?16:9,"splinter");addText(P(g.x),P(g.y)-P(0.7),"-"+E.MONS[m.type].gate,"#ff6b57",m.boss?22:17);beep(m.boss?70:140,0.15,"sawtooth",0.07);},
   waveClear:function(bonus){addText(P(G.cols/2),P(1.2),"+"+bonus,"#ffd34d",18,"jade");if(window.DA&&G.wave===1)DA.track("milestone",{milestone_id:"wave_1_clear"});refreshUI();},
   end:function(win){setTimeout(function(){endGame(win);},win?350:150);}
 };
@@ -459,6 +468,16 @@ function impactFX(x,y,type,primary,splash){
   else{burst(x,y,"#bfeaff",7,"mist");if(primary)addRing(x,y,P(0.45),"#4dc3ff","crystal",0.36);}
 }
 
+/* ============ FIRST LESSON (shared Dawn Teach), for a player with no record. Build a tower and call the first wave open the
+   first night; the upgrade is taught the first time one can be paid for. A step shows only between waves, so the board holds the
+   0 beasts the bar prints: the first wave does not come before a tower stands (or the lesson is skipped). ============ */
+var TEACH=window.DawnTeach?DawnTeach.create({game:"nightwatcher",host:"#teach",lang:function(){return lang;},
+  known:function(){return SAVE.unlocked>1||totalStars()>0;},cap:{glyph:"beast",text:"0"},steps:[
+  {id:"place",open:true,glyph:"build",target:"#shop",text:{zh:"揀一座塔，再㩒路邊空格起塔。起好先會有怪來。",en:"Pick a tower, then tap a free tile beside the road. No beast comes before it stands.",ja:"塔を選び、道の横の空きマスをタップ。建つまで敵は来ない。",ko:"탑을 고르고 길옆 빈 칸을 누르세요. 탑이 서기 전에는 적이 오지 않습니다."}},
+  {id:"start",open:true,glyph:"play",target:"#startBtn",text:{zh:"準備好就㩒開始，放第一波怪。",en:"Press start when you are ready for the first wave.",ja:"準備ができたら開始を押して第1波を呼ぶ。",ko:"준비되면 시작을 눌러 첫 물결을 부르세요."}},
+  {id:"upgrade",glyph:"star",text:{zh:"夠玉喇。㩒圈住嗰座塔，再㩒星升級。",en:"You have enough jade. Tap the ringed tower, then the star to upgrade it.",ja:"玉が足りる。丸で囲まれた塔をタップし、星で強化。",ko:"옥이 충분합니다. 원으로 표시된 탑을 누르고 별로 강화하세요."}}]}):null;
+function upgradable(){return G.towers.filter(function(tw){var c=G.upCost(tw);return c!=null&&G.jade>=c;})[0];}
+
 /* ============ STAGE LOAD + LAYOUT ============ */
 function portraitNow(){var w=$("boardWrap");return w.clientHeight>w.clientWidth;}
 function terrainPill(k,size){return DM.pill(k,E.TERRAIN_TUNING,{size:size,lang:lang,glyph:DG});}
@@ -467,10 +486,11 @@ function loadStage(n,opts){
   var st=E.stage(N,MODE);if(portraitNow())st=E.transpose(st);
   LOCK.roundEnd();diffNote("");
   G=E.createGame(st);G.fx=FX;
-  V.pending=null;V.press=null;V.sheet=null;V.parts=[];V.texts=[];V.rings=[];V.dying=[];V.lunges=[];V.paused=false;paintPause();
+  V.pending=null;V.press=null;V.sheet=null;V.parts=[];V.texts=[];V.rings=[];V.dying=[];V.lunges=[];V.broke={};V.paused=false;paintPause();
   V.placeMode=true;
   try{var u=new URL(location.href);u.searchParams.set("stage",N);history.replaceState(null,"",u.pathname+u.search+u.hash);}catch(e){}
   $("overlay").classList.remove("show");
+  if(TEACH){if(TEACH.step==="upgrade")TEACH.finish();TEACH.start();}
   layout();refreshUI();
   var sub="";
   if(st.newMonster)sub=svg(st.newMonster,30)+"!";              // names: the next-wave sheet
@@ -500,7 +520,7 @@ function showBanner(mainHtml,subHtml){
 }
 function hideBanner(){if(bannerTimer)clearTimeout(bannerTimer);bannerTimer=null;$("boardBanner").classList.remove("show");}
 function bump(id){var el=$(id);el.classList.remove("bump");void el.offsetWidth;el.classList.add("bump");}
-function toast(msg){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove("show");},1800);}
+function toast(msg,ms){var el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(el._t);el._t=setTimeout(function(){el.classList.remove("show");},ms||1800);}
 
 /* ============ UI ============ */
 function jade(n){return svg("jade",15,"#3ecf8e")+'<span>'+n+'</span>';} // the one way a jade amount is written
@@ -550,6 +570,7 @@ function refreshHint(){
   $("undoBtn").hidden=!G.canUndo();
 }
 function refreshUI(){
+  if(TEACH&&G.phase==="build"&&!G.over&&G.wave>0&&upgradable())TEACH.meet("upgrade");
   $("hudJade").textContent=G.jade;
   $("hudHp").textContent=Math.max(0,G.gate);
   $("hudHpPill").classList.toggle("low",G.gate<=G.gateMax*0.3);
@@ -580,14 +601,16 @@ function renderSheet(){
   var d=$("tsDetail");d.hidden=!V.info;$("infoBtn").setAttribute("aria-expanded",V.info?"true":"false");
   d.innerHTML=pills(G.dmg(tw),G.range(tw),T);
 }
-$("upBtn").addEventListener("click",function(){var tw=V.sheet;if(tw&&G.upgrade(tw)){burst(P(tw.x),P(tw.y),"#ffd34d",14);beep(880,0.08,"square",0.05);if(tw.lv===2&&window.DA)DA.track("milestone",{milestone_id:"first_upgrade"});refreshUI();}});
+$("upBtn").addEventListener("click",function(){var tw=V.sheet;if(tw&&G.upgrade(tw)){if(TEACH)TEACH.hit("upgrade");burst(P(tw.x),P(tw.y),"#ffd34d",14);beep(880,0.08,"square",0.05);if(tw.lv===2&&window.DA)DA.track("milestone",{milestone_id:"first_upgrade"});refreshUI();}});
 $("sellBtn").addEventListener("click",function(){var tw=V.sheet;if(tw&&G.sell(tw)){beep(440,0.06,"square",0.04);closeSheet();refreshUI();}});
 $("infoBtn").addEventListener("click",function(){V.info=!V.info;renderSheet();});
 $("closeSheetBtn").addEventListener("click",closeSheet);
 $("undoBtn").addEventListener("click",function(){if(G.undo()){beep(420,0.06,"square",0.04);bump("stJade");refreshUI();}});
 
 function startWave(){
+  if(TEACH&&TEACH.step==="place"){beep(120,0.08,"square",0.04);bump("teach");return;}
   if(!G.startWave())return;
+  if(TEACH){TEACH.hit("start");TEACH.finish();}
   ensureAudio();beep(520,0.09,"square",0.05);
   if(G.wave===1){anRunStart=Date.now();window.DA&&DA.track("run_start",{mode:"stage_"+N,difficulty:G.st.mode});}
   LOCK.roundStart();          // GAME FOCUS LOCK: a round start auto-locks
@@ -625,7 +648,7 @@ document.addEventListener("click",function(e){
 /* ============ END + SAGA ============ */
 function endGame(win){
   var stars=G.stars();LOCK.roundEnd();
-  if(win){var prev=SAVE.stars[N]||0;if(stars>prev)SAVE.stars[N]=stars;SAVE.unlocked=Math.max(SAVE.unlocked,Math.min(E.MAX_STAGE,N+1));writeSave();}
+  if(win)keep(function(d){d.stars[N]=Math.max(d.stars[N]||0,stars);d.unlocked=Math.max(d.unlocked,Math.min(E.MAX_STAGE,N+1));});
   if(window.DA){var d=anRunStart?Math.round((Date.now()-anRunStart)/1000):0;DA.track("run_end",{result:win?"win":"lose",stage:N,stars:stars,duration_s:d<60?"<60":d<300?"60-300":d<900?"300-900":">900"});if(!win)DA.track("fail_point",{fail_context:"stage_"+N+"_wave_"+G.wave});}
   $("ovTitle").textContent=win?t("winT"):t("loseT");
   $("ovStars").innerHTML=win?[1,2,3].map(function(i){return svg("star",40,i<=stars?"#ffd34d":"#33503f");}).join(""):"";
@@ -634,6 +657,7 @@ function endGame(win){
   if(win){var reg=G.earnKill-G.bossBounty;if(reg>0)items.push([t("hunt"),reg]);if(G.earnBonus)items.push([t("bonus"),G.earnBonus]);if(G.bossBounty)items.push([t("boss"),G.bossBounty]);}
   var tot=items.reduce(function(a,b){return a+b[1];},0);
   $("rewardItems").innerHTML=items.map(function(it,i){return '<div class="ritem" style="animation-delay:'+(0.4+i*0.25)+'s"><span>'+it[0]+'</span><b class="pix cost">'+jade(it[1])+'</b></div>';}).join("")+(win?'<div class="ritem total" style="animation-delay:'+(0.4+items.length*0.25)+'s"><span>'+t("earned")+'</span><b class="pix cost">'+jade(tot)+'</b></div>':"");
+  if(!win)$("rewardItems").innerHTML=Object.keys(V.broke).map(function(k){return '<div class="ritem"><span>'+svg(k,28)+'</span><b class="pix">×'+V.broke[k]+'</b></div>';}).join(""); // what broke through
   var btns=[];
   if(win&&N<E.PLAYABLE)btns.push('<button class="btn primary" type="button" data-act="next">'+svg("play",16,"#eafff3")+t("next")+'</button>');
   if(!win)btns.push('<button class="btn primary" type="button" data-act="retry">'+svg("retry",16,"#eafff3")+t("retry")+'</button>');
@@ -697,7 +721,7 @@ cv.addEventListener("pointerup",function(e){
     V.pending=null;
     if(!p.inside){addText(P(G.cols/2),P(1),"","#a9c4b2",22,"undo");refreshHint();return;}
     var tw=G.build(V.selType,p.c,p.r);
-    if(tw){var cc={x:P(tw.x),y:P(tw.y)};burst(cc.x,cc.y,"#3ecf8e",10,"shard");addRing(cc.x,cc.y,P(0.5),"#3ecf8e","plain",0.34);beep(740,0.06,"square",0.04);
+    if(tw){if(TEACH)TEACH.hit("place");var cc={x:P(tw.x),y:P(tw.y)};burst(cc.x,cc.y,"#3ecf8e",10,"shard");addRing(cc.x,cc.y,P(0.5),"#3ecf8e","plain",0.34);beep(740,0.06,"square",0.04);
       if(window.DA&&G.towers.length===1&&G.wave===0)DA.track("milestone",{milestone_id:"first_tower"});}
     else{addText(P(p.x),P(p.y),"","#ff6b57",20,"close");}
     refreshUI();return;                             // placement mode stays on: keep placing
@@ -756,6 +780,8 @@ function draw(){
   }
   if(V.sheet){ctx.strokeStyle="rgba(62,207,142,.85)";ctx.fillStyle="rgba(62,207,142,.10)";ctx.lineWidth=2;ctx.beginPath();ctx.arc(P(V.sheet.x),P(V.sheet.y),P(G.range(V.sheet)),0,6.283);ctx.fill();ctx.stroke();}
   // towers
+  var due=TEACH&&TEACH.step==="upgrade"&&upgradable(); // the lesson points at the tower it talks about
+  if(due){ctx.strokeStyle="#eef6f0";ctx.lineWidth=3;ctx.beginPath();ctx.arc(P(due.x),P(due.y),cs*0.62,0,6.283);ctx.stroke();}
   G.towers.forEach(function(tw){
     var T=E.TOWERS[tw.type],col=EL[T.el],x=P(tw.x),y=P(tw.y),s=cs*0.86;
     ctx.fillStyle="#101a15";rr(x-s/2,y-s/2,s,s,cs*0.16);ctx.fill();
@@ -820,7 +846,7 @@ function applyLang(){
   [["undoBtn","undo"],["infoBtn","details"],["closeSheetBtn","close"],["sagaClose","close"],["restartBtn","restart"],["menuCloseBtn","close"]].forEach(function(a){$(a[0]).setAttribute("aria-label",t(a[1]));$(a[0]).title=t(a[1]);});
   [["stJade",gname("jade")],["hudHpPill",gname("gate")],["hudWavePill",gname("wave")],["stFoes",gname("beast")]].forEach(function(a){$(a[0]).title=a[1];});
   renderDiff();LOCK.relabel();
-  if(G){buildShop();refreshUI();}
+  if(G){buildShop();refreshUI();}if(TEACH)TEACH.paint();
 }
 $("langSel").addEventListener("change",function(){var l=this.value;if(LANGS.indexOf(l)<0)l="zh";lang=l;try{localStorage.setItem(LANG_KEY,l);}catch(e){}applyLang();window.DA&&DA.track("lang_change",{to_lang:l});});
 (function(){var cb=$("anOpt");try{cb.checked=localStorage.getItem("dawn-analytics-off")!=="1";}catch(e){}cb.addEventListener("change",function(){if(window.DA)DA.setOptOut(!cb.checked);});})();
@@ -832,7 +858,7 @@ var startAt=currentStage();
 if(want>=1){if(want<=Math.min(SAVE.unlocked,E.PLAYABLE))startAt=want;else setTimeout(function(){toast(t("locked",{n:want}));},400);}
 applyLang();
 loadStage(startAt);
-buildShop();refreshUI();
+buildShop();refreshUI();saveNotice();
 
 var last=performance.now(),acc=0;
 function frame(now){

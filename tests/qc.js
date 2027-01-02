@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /* Night Watcher phone QC in headless Chrome (CDP, touch input). Exit 1 on failure.
- *   node tests/qc.js [url] [--shots <dir>] [--law | --play | --pop]   (--law = icon law only, --pop = popups only, --play = everything else)
+ *   node tests/qc.js [url] [--shots <dir>] [--law | --play | --pop | --lesson]   (--lesson = the first lesson only, --law = icon law only, --pop = popups only, --play = everything else)
  * url defaults to a local static server on this folder (shared libs still load from dawnstudio.app).
  * Checks the v2 acceptance list at 360x740 and 390x844:
  *   board >= 55% of viewport height, >= 16x11 cells, no redeem form / multiplier on the battle face,
@@ -71,7 +71,7 @@ async function run(c, base, vw, vh) {
   await c.send("Emulation.setDeviceMetricsOverride", { width: vw, height: vh, deviceScaleFactor: 2, mobile: true });
   await c.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
   // fresh player; record every string the board canvas draws
-  const added = await c.send("Page.addScriptToEvaluateOnNewDocument", { source: "try{localStorage.removeItem('nightwatcher-saga-v1')}catch(e){};window.__drawn=new Set();(function(f){CanvasRenderingContext2D.prototype.fillText=function(s){window.__drawn.add(String(s));return f.apply(this,arguments)}})(CanvasRenderingContext2D.prototype.fillText);" });
+  const added = await c.send("Page.addScriptToEvaluateOnNewDocument", { source: "try{['','.bak'].forEach(x=>localStorage.removeItem('nightwatcher.save'+x));localStorage.removeItem('nightwatcher-saga-v1')}catch(e){};window.__drawn=new Set();(function(f){CanvasRenderingContext2D.prototype.fillText=function(s){window.__drawn.add(String(s));return f.apply(this,arguments)}})(CanvasRenderingContext2D.prototype.fillText);" });
   INJECTED.push(added.identifier);
   await c.send("Page.navigate", { url: base });
   for (let i = 0; i < 60; i++) { await sleep(200); if (await c.ev("!!(window.__nw&&(window.__nw.libError||window.__nw.game&&window.__nw.game()))")) break; }
@@ -288,7 +288,7 @@ async function popups(c, base) {
  * sheet says each ground with this game's own numbers, and the board wears the lib's colours. */
 async function grounds(c, base) {
   await c.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
-  await c.ev("localStorage.setItem('nightwatcher-saga-v1',JSON.stringify({v:1,unlocked:16,stars:{}}))");
+  await c.ev("localStorage.setItem('nightwatcher.save',JSON.stringify({v:1,data:{unlocked:16,stars:{}}}))");
   await c.send("Page.navigate", { url: base + "?stage=16" }); await sleep(2000);
   const shot = async n => { if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, n + ".png"), Buffer.from(sh.data, "base64")); } };
   const b = await c.ev(`(()=>{const G=__nw.game(),D=DawnMap,cv=[...document.querySelectorAll("canvas")].find(x=>x.width>300),s=cv.width/G.cols,g=cv.getContext("2d");
@@ -304,6 +304,63 @@ async function grounds(c, base) {
     return{n:P.length,maps:P.filter(p=>p.querySelector(".dawn-map-preview rect")).length,pills:P.reduce((a,p)=>a+p.querySelectorAll(".dawn-terrain").length,0),want:P.reduce((a,p,i)=>a+DawnMap.groundsOf(NWEngine.stage(i+1)).length,0),
       out:P.filter(p=>[p,...p.querySelectorAll(".dawn-terrain")].some(e=>R(e).left<0||R(e).right>innerWidth)).length,over:P.filter((p,i)=>N.some(n=>hit(R(p),n))||P.some((q,j)=>j!==i&&hit(R(p),R(q)))).length}})()`);
   (s.n === 16 && s.maps === 16 && s.pills === s.want && !s.out && !s.over ? ok : fail)(`grounds 320x640 saga map: ${JSON.stringify(s)}`);
+}
+
+/* The first lesson (shared Dawn Teach; spec: dawn-ai canon/Fleet-Mode-Specs.md) at 320px with touch. Fails if: a new player gets
+ * no lesson, a step ends without its own event, the upgrade is taught before it can be paid for, a beast is on the board or the
+ * first wave comes while a step shows (the bar prints 0), the bar is over 44px, leaves the screen or covers a control, a reload
+ * or a skip shows it again, a player with a record gets it, or a lost night does not name what broke through. */
+async function lesson(c, base) {
+  const T = (good, m) => (good ? ok : fail)("lesson 320x640: " + m);
+  const shot = async n => { if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, n + ".png"), Buffer.from(sh.data, "base64")); } };
+  const load = async seed => {
+    if (seed) await c.ev(`localStorage.clear();Object.entries(${JSON.stringify(seed)}).forEach(([k,v])=>localStorage.setItem(k,v));1`);
+    await c.send("Page.navigate", { url: base }); await sleep(600);
+    for (let i = 0; i < 50 && !await c.ev("!!(window.DawnTeach&&window.__nw&&__nw.game&&__nw.game())"); i++) await sleep(200);
+    await sleep(2300); // the stage banner fades
+  };
+  const bar = () => c.ev(`(()=>{const e=document.querySelector("#teach .dtc");if(!e||e.hidden)return null;const r=e.getBoundingClientRect(),G=__nw.game();
+    return{said:e.querySelector("[role=status]").textContent,cap:e.querySelector(".dtc-cap").textContent,h:r.height,inside:r.left>=0&&r.right<=innerWidth&&r.top>=0,lit:(document.querySelector(".dtc-target")||{}).id||"",foes:G.mons.length+G.spawnQ.length,
+      covers:[...document.querySelectorAll("button,.stat,.board-hint")].filter(b=>!e.contains(b)&&b.checkVisibility()).filter(b=>{const q=b.getBoundingClientRect();return q.width&&q.left<r.right&&q.right>r.left&&q.top<r.bottom&&q.bottom>r.top}).map(b=>b.id||b.className)}})()`);
+  const press = async q => { const p = await c.ev(`(()=>{const r=document.querySelector(${JSON.stringify(q)}).getBoundingClientRect();return[r.left+r.width/2,r.top+r.height/2]})()`); await tap(c, p[0], p[1]); };
+  const board = `(f=>{const G=__nw.game(),r=document.getElementById("game").getBoundingClientRect(),s=r.width/G.cols,bar=document.querySelector("#teach").getBoundingClientRect();for(let y=3;y<G.rows;y++)for(let x=0;x<G.cols;x++)if(f(G,x,y))return[r.left+(x+.5)*s,r.top+(y+.5)*s]})`;
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+  await c.send("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 2 });
+  await c.send("Page.navigate", { url: base }); await sleep(1500);
+  await load({});
+  let b = await bar(); await shot("lesson-place");
+  T(b && b.lit === "shop" && b.said && b.cap === "0", "a new night opens with building a tower " + JSON.stringify(b));
+  T(b && b.h <= 44 && b.inside && !b.covers.length, "the bar is 44px or less, on the screen, over no control " + JSON.stringify(b && b.covers));
+  await press("#startBtn");
+  T(await c.ev("__nw.game().wave") === 0 && (await bar())?.lit === "shop", "no wave comes while the bar prints 0");
+  let at = await c.ev(board + "((G,x,y)=>!G.canBuild(x,y))"); await tap(c, at[0], at[1]);
+  T((await bar())?.lit === "shop", "a tap on a tile that takes no tower ends no step");
+  at = await c.ev(board + "((G,x,y)=>G.canBuild(x,y))"); await tap(c, at[0], at[1]);
+  b = await bar(); await shot("lesson-start");
+  T(await c.ev("__nw.game().towers.length") === 1 && b?.lit === "startBtn" && !b.covers.length, "a built tower ends the step, the start button is next " + JSON.stringify(b));
+  await press("#startBtn");
+  T(await c.ev("__nw.game().wave") === 1 && await bar() === null, "the first wave ends the step and clears the board of the bar");
+  // the wave is over and there is jade for an upgrade
+  await c.ev("(()=>{const G=__nw.game();G.jade=0;G.gate=G.gateMax=999;G.gate=999;for(let i=0;i<60*240&&G.phase==='wave';i++){G.jade=0;G.step(1/60)}})()"); await sleep(200);
+  const poor = await c.ev("(()=>{const G=__nw.game();return G.towers.every(t=>G.upCost(t)>G.jade)})()"); 
+  T(!poor || await bar() === null, "no upgrade lesson without the jade for it");
+  await c.ev("(()=>{__nw.game().jade=500;document.getElementById('langSel').dispatchEvent(new Event('change'))})()"); await sleep(200);
+  b = await bar(); await shot("lesson-upgrade");
+  T(b && b.foes === 0 && !b.covers.length, "jade for an upgrade teaches it, between waves " + JSON.stringify(b));
+  await c.ev("1"); await tap(c, at[0], at[1]);
+  T(await c.ev("!document.getElementById('towerSheet').hidden") && await bar() !== null, "opening the tower ends no step");
+  await press("#upBtn");
+  T(await c.ev("__nw.game().towers[0].lv") === 2 && await bar() === null, "the upgrade ends it");
+  await load(); T(await bar() === null, "a reload does not teach again");
+  await load({}); await press("#teach [data-dtc-skip]");
+  T(await bar() === null && await c.ev("__nw.game().towers.length") === 0, "one tap on skip ends it and builds nothing");
+  await load(); T(await bar() === null, "a skipped lesson stays skipped");
+  await load({ "nightwatcher-saga-v1": JSON.stringify({ v: 1, unlocked: 3, stars: { 1: 2, 2: 1 } }) });
+  T(await bar() === null && await c.ev("__nw.stage()") === 3, "a player with an old record is not taught and keeps the stage");
+  await c.ev("(()=>{const G=__nw.game();G.gate=1;document.getElementById('startBtn').click();for(let i=0;i<60*240&&!G.over;i++)G.step(1/60)})()"); await sleep(600);
+  const lost = await c.ev("({n:document.querySelectorAll('#rewardItems .ritem svg').length,txt:document.getElementById('rewardItems').textContent,leaks:__nw.game().leaks})"); await shot("lesson-lost");
+  T(lost.n === 1 && lost.txt === "×" + lost.leaks, "a lost night shows what broke through " + JSON.stringify(lost));
+  await c.ev("localStorage.clear();1");
 }
 
 (async () => {
@@ -325,7 +382,10 @@ async function grounds(c, base) {
       await c.send("Fetch.enable", { patterns: [{ urlPattern: "https://dawnstudio.app/lib/*" }] });
       ok("shared libs served from " + process.env.DAWN_LIB_DIR);
     }
-    const only = args.includes("--law") ? "law" : args.includes("--play") ? "play" : args.includes("--pop") ? "pop" : null; // the two halves share nothing: run them side by side
+    const only = args.includes("--law") ? "law" : args.includes("--play") ? "play" : args.includes("--pop") ? "pop" : args.includes("--lesson") ? "lesson" : null; // the two halves share nothing: run them side by side
+    if (!only || only === "lesson") await lesson(c, url);
+    if (only === "lesson") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }
+    await c.send("Page.addScriptToEvaluateOnNewDocument", { source: "try{localStorage.setItem('dawn-teach:nightwatcher','all')}catch(e){}" }); // every other check plays after the lesson
     if (!only || only === "pop") await popups(c, url);
     if (only === "pop") { if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | ")); return; }
     if (only !== "law") for (const [w, h] of [[360, 740], [390, 844]]) await run(c, url, w, h);
@@ -356,7 +416,7 @@ async function grounds(c, base) {
     (s.nodes === 20 && s.cur === 1 && s.locked === 19 ? ok : fail)(`saga map: ${s.nodes} nodes, ${s.cur} current, ${s.locked} locked`);
     if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, "saga.png"), Buffer.from(sh.data, "base64")); }
     for (const idf of INJECTED) await c.send("Page.removeScriptToEvaluateOnNewDocument", { identifier: idf });
-    await c.ev("localStorage.setItem('nightwatcher-saga-v1',JSON.stringify({v:1,unlocked:6,stars:{1:3,2:2,3:3,4:1,5:2}}))");
+    await c.ev("localStorage.setItem('nightwatcher.save',JSON.stringify({v:1,data:{unlocked:6,stars:{1:3,2:2,3:3,4:1,5:2}}}))");
     await c.send("Page.navigate", { url: url.split("?")[0] + "?stage=4" }); await sleep(2500);
     const g2 = await c.ev("({n:__nw.stage(),cols:__nw.game().cols})");
     (g2.n === 4 ? ok : fail)(`?stage=4 opens stage ${g2.n} when unlocked`);
