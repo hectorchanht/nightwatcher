@@ -17,7 +17,7 @@ Baseline commit = byte-identical snapshot of the live site on 2026-11-30.
 
 - `index.html` — page: HUD, board, tray, saga map, menu (language, analytics opt-out, redeem code).
 - `engine.js` — rules, balance and the stage generator (no DOM). Stages are data: Dawn Map Lib route templates × the Dawn Glyph roster × difficulty parameters, designed for 500 stages; chapter 1 (20 stages) is playable.
-- Shared libs, loaded by URL and never copied: `https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js` (monster / tower / terrain / UI glyphs) and `https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js` (terrain meanings + route templates). Source: `hectorchanht/dawn-studio` → `lib/`.
+- Shared libs, loaded by URL and never copied: `https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js` (monster / tower / terrain / UI glyphs) and `https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js` (terrain meanings and how they are applied, ground tiles, the glyph + number pills of the wave sheet, the level previews of the saga map, route templates; this game keeps only its numbers, `TERRAIN_TUNING`). Source: `hectorchanht/dawn-studio` → `lib/`.
 
 ## GAME FOCUS LOCK + difficulty (2026-12-07)
 

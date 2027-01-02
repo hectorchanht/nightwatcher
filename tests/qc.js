@@ -284,6 +284,28 @@ async function popups(c, base) {
   await c.send("Network.setCacheDisabled", { cacheDisabled: false });
 }
 
+/* Dawn Map Lib on the page, at 320px: the saga map shows each open stage's map and grounds clear of the nodes, the wave
+ * sheet says each ground with this game's own numbers, and the board wears the lib's colours. */
+async function grounds(c, base) {
+  await c.send("Emulation.setDeviceMetricsOverride", { width: 320, height: 640, deviceScaleFactor: 2, mobile: true });
+  await c.ev("localStorage.setItem('nightwatcher-saga-v1',JSON.stringify({v:1,unlocked:16,stars:{}}))");
+  await c.send("Page.navigate", { url: base + "?stage=16" }); await sleep(2000);
+  const shot = async n => { if (shotDir) { const sh = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync(path.join(shotDir, n + ".png"), Buffer.from(sh.data, "base64")); } };
+  const b = await c.ev(`(()=>{const G=__nw.game(),D=DawnMap,cv=[...document.querySelectorAll("canvas")].find(x=>x.width>300),s=cv.width/G.cols,g=cv.getContext("2d");
+    const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)),off=[];
+    const near=(k,t)=>{const [c,r]=k.split(",").map(Number),p=g.getImageData(Math.round((c+.04)*s),Math.round((r+.04)*s),Math.round(s*.92),Math.round(s*.92)).data,w=hex(D.TERRAIN[t].palette[0]);let n=0;for(let i=0;i<p.length;i+=4)if(Math.abs(p[i]-w[0])+Math.abs(p[i+1]-w[1])+Math.abs(p[i+2]-w[2])<12)n++;if(n/(p.length/4)<.15)off.push(k+" "+t);};
+    Object.entries(G.terrain).forEach(([k,t])=>near(k,t));document.getElementById("waveBtn").click();
+    return{kinds:D.groundsOf(G),cells:Object.keys(G.terrain).length,off,say:[...document.querySelectorAll("#waveList .dawn-terrain")].map(e=>[e.dataset.terrain,e.getAttribute("aria-label"),e.textContent]),want:D.groundsOf(G).map(t=>[t,D.detail(t,NWEngine.TERRAIN_TUNING,"zh"),D.effects(t,NWEngine.TERRAIN_TUNING,"zh").map(e=>e.text).join("")])}})()`);
+  await sleep(200); await shot("grounds-wave");
+  (b.kinds.length && !b.off.length ? ok : fail)(`grounds 320x640: ${b.cells} cells (${b.kinds}) wear the shared colours ${b.off}`);
+  (JSON.stringify(b.say) === JSON.stringify(b.want) ? ok : fail)(`grounds 320x640 wave sheet: ${JSON.stringify(b.say)}`);
+  await c.ev("document.getElementById('waveCloseBtn').click();document.getElementById('mapBtn').click();1"); await sleep(300); await shot("grounds-saga");
+  const s = await c.ev(`(()=>{const R=e=>e.getBoundingClientRect(),N=[...document.querySelectorAll("#sagaTrack .node")].map(R),P=[...document.querySelectorAll("#sagaTrack .peek")],hit=(a,b)=>a.left<b.right&&b.left<a.right&&a.top<b.bottom&&b.top<a.bottom;
+    return{n:P.length,maps:P.filter(p=>p.querySelector(".dawn-map-preview rect")).length,pills:P.reduce((a,p)=>a+p.querySelectorAll(".dawn-terrain").length,0),want:P.reduce((a,p,i)=>a+DawnMap.groundsOf(NWEngine.stage(i+1)).length,0),
+      out:P.filter(p=>[p,...p.querySelectorAll(".dawn-terrain")].some(e=>R(e).left<0||R(e).right>innerWidth)).length,over:P.filter((p,i)=>N.some(n=>hit(R(p),n))||P.some((q,j)=>j!==i&&hit(R(p),R(q)))).length}})()`);
+  (s.n === 16 && s.maps === 16 && s.pills === s.want && !s.out && !s.over ? ok : fail)(`grounds 320x640 saga map: ${JSON.stringify(s)}`);
+}
+
 (async () => {
   let srv = null;
   if (!url) { srv = await serve(); url = `http://127.0.0.1:${srv.address().port}/`; }
@@ -338,6 +360,7 @@ async function popups(c, base) {
     await c.send("Page.navigate", { url: url.split("?")[0] + "?stage=4" }); await sleep(2500);
     const g2 = await c.ev("({n:__nw.stage(),cols:__nw.game().cols})");
     (g2.n === 4 ? ok : fail)(`?stage=4 opens stage ${g2.n} when unlocked`);
+    await grounds(c, url.split("?")[0]);
     if (c.logs.length) fail("page errors: " + c.logs.slice(0, 5).join(" | "));
   } catch (e) { fail(e.stack || String(e)); }
   finally { try { c && c.close(); } catch (e) {} chrome.kill(); srv && srv.close(); }

@@ -42,7 +42,7 @@ function bot(E, st, mode) {
       if (G.jade >= T.cost && G.towers.length < 14) {
         let best = null, bv = 0;
         for (let c = 0; c < G.cols; c++) for (let r = 0; r < G.rows; r++) if (G.canBuild(c, r)) {
-          const v = cover(c, r, T.range + (G.terrain[c + "," + r] === "highland" ? 0.6 : 0)); if (v > bv) { bv = v; best = [c, r]; } }
+          const v = cover(c, r, T.range + (G.terrain[c + "," + r] === "highland" ? E.TERRAIN_TUNING.highland.rangeAdd : 0)); if (v > bv) { bv = v; best = [c, r]; } }
         if (best && G.build(type, best[0], best[1])) continue;
       }
       const up = G.towers.filter(t => G.upCost(t) != null).sort((a, b) => G.upCost(a) - G.upCost(b))[0];

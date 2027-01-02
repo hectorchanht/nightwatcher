@@ -28,8 +28,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DotGothic16&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
 <!-- Shared Dawn libs: one identity for every Dawn game, loaded from the shared host, never copied in -->
-<script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js?v=1.15.0"></script>
-<script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js"></script>
+<script src="https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js?v=1.16.0"></script>
+<script src="https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js?v=1.1.0"></script>
 <script src="https://dawnstudio.app/lib/dawn-focus-lock/v1/dawn-focus-lock.js"></script>
 <script src="engine.js"></script>
 <script>try{var t=localStorage.getItem("dawn-theme");if(["dark","light"].indexOf(t)<0){t="dark";}var r=document.documentElement;r.setAttribute("data-theme",t);r.style.colorScheme=({"dark":"dark","light":"light"}[t]||"light");var m=document.querySelector('meta[name="theme-color"]');if(m){var col=({"dark":"#0d1512","light":"#f8f3e6"}[t]||{"dark":"#0d1512","light":"#f8f3e6"}["dark"]);if(col)m.setAttribute("content",col);}var fav=({}[t]);if(fav){var l=document.querySelector('link[rel="icon"]');if(l)l.href=fav;}}catch(e){}</script>
@@ -172,6 +172,9 @@ canvas{display:block;position:absolute;inset:0;width:100%;height:100%;touch-acti
 .node.cur{border-color:var(--gold);background:var(--prize);color:var(--prize-ink);animation:nodePulse 1.3s ease-in-out infinite}
 .node.locked{opacity:.55;cursor:default}
 .node.mile{width:72px;height:72px;margin:-36px 0 0 -36px}
+.peek{position:absolute;width:108px;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--ink2);pointer-events:none}
+.peek .dawn-map-preview{display:block;border-radius:4px}
+.peek>div{display:flex;flex-wrap:wrap;justify-content:center;gap:1px 6px}
 .node .nst{position:absolute;bottom:-17px;display:flex;gap:1px}
 .node .boss{position:absolute;top:-14px;right:-10px}
 @keyframes nodePulse{0%,100%{box-shadow:0 0 0 0 rgba(255,211,77,.45)}50%{box-shadow:0 0 0 9px rgba(255,211,77,0)}}
@@ -458,6 +461,7 @@ function impactFX(x,y,type,primary,splash){
 
 /* ============ STAGE LOAD + LAYOUT ============ */
 function portraitNow(){var w=$("boardWrap");return w.clientHeight>w.clientWidth;}
+function terrainPill(k,size){return DM.pill(k,E.TERRAIN_TUNING,{size:size,lang:lang,glyph:DG});}
 function loadStage(n,opts){
   N=Math.max(1,Math.min(E.PLAYABLE,n));
   var st=E.stage(N,MODE);if(portraitNow())st=E.transpose(st);
@@ -470,7 +474,7 @@ function loadStage(n,opts){
   layout();refreshUI();
   var sub="";
   if(st.newMonster)sub=svg(st.newMonster,30)+"!";              // names: the next-wave sheet
-  else if(st.newTerrain)sub=svg("terrain-"+st.newTerrain,30,DM.TERRAIN[st.newTerrain].palette[1])+"!";
+  else if(st.newTerrain)sub=terrainPill(st.newTerrain,30);
   else if(st.milestone)sub=svg("foe",30,"#ff6b57")+"!";
   showBanner(svg("stage",44,"#ffd34d")+"<span>"+N+"</span>",sub); // pre-round only; startWave clears it
   if(window.DA)DA.track("screen_view",{screen:"stage_"+N});
@@ -597,8 +601,8 @@ $("pauseBtn").addEventListener("click",function(){V.paused=!V.paused;paintPause(
 $("waveBtn").addEventListener("click",function(){
   var w=G.st.waves[waveIndex()];
   $("waveTitle").textContent=(G.phase==="wave"&&G.wave>=G.st.waves.length?t("lastwave"):t("nextwave"))+" · "+t("waveN",{n:Math.min(G.wave+(G.phase==="build"?1:0),G.st.waves.length)});
-  $("waveList").innerHTML=w.groups.map(function(g){return '<div class="wl">'+svg(g[0],32)+'<span>'+gname(g[0])+'</span><span class="x pix">×'+g[1]+'</span></div>';}).join("")+Object.keys(DM.TERRAIN).filter(function(k){return Object.keys(G.terrain).some(function(c){return G.terrain[c]===k;});}).map(function(k){var D=DM.TERRAIN[k];
-    return '<div class="wl">'+svg("terrain-"+k,32,D.palette[1])+'<span>'+(D.names[lang]||D.names.en)+'</span></div>';}).join("");
+  $("waveList").innerHTML=w.groups.map(function(g){return '<div class="wl">'+svg(g[0],32)+'<span>'+gname(g[0])+'</span><span class="x pix">×'+g[1]+'</span></div>';}).join("")+DM.groundsOf(G).map(function(k){
+    return '<div class="wl"><span>'+DM.name(k,lang)+'</span><span class="x">'+terrainPill(k,28)+'</span></div>';}).join("");
   $("waveOv").classList.add("show");
 });
 $("waveCloseBtn").addEventListener("click",function(){$("waveOv").classList.remove("show");});
@@ -651,7 +655,9 @@ function openSaga(){
     var cls="node"+(done?" done":"")+(isCur?" cur":"")+(locked?" locked":"")+(mile?" mile":"");
     var st=SAVE.stars[s]||0,stars=done?'<span class="nst">'+[1,2,3].map(function(k){return svg("star",14,k<=st?"#ffd34d":"#33503f");}).join("")+'</span>':"";
     var boss=mile?'<span class="boss">'+svg(s===10?"tamamo":"orochi",26)+'</span>':"";
-    html+='<button type="button" class="'+cls+'" data-n="'+s+'" style="left:'+p.x+'px;top:'+p.y+'px"'+(locked?' aria-disabled="true"':"")+' aria-label="'+t("stage",{n:s})+'">'+(locked?svg("lock",22,"#a9c4b2"):'<span class="pix">'+s+'</span>')+stars+boss+'</button>';});
+    html+='<button type="button" class="'+cls+'" data-n="'+s+'" style="left:'+p.x+'px;top:'+p.y+'px"'+(locked?' aria-disabled="true"':"")+' aria-label="'+t("stage",{n:s})+'">'+(locked?svg("lock",22,"#a9c4b2"):'<span class="pix">'+s+'</span>')+stars+boss+'</button>';
+    if(!locked){var S=E.stage(s,MODE); // the level before you pick it: its map, and each special ground with its effect
+      html+='<div class="peek" style="'+(p.x>w/2?"left":"right")+':8px;top:'+p.y+'px">'+DM.preview(S,{width:64})+'<div>'+DM.legend(S,E.TERRAIN_TUNING,{size:14,lang:lang,glyph:DG})+'</div></div>';}});
   html+='<div class="soon" style="top:'+(H-50-n*gap)+'px">'+svg("lock",16,"#a9c4b2")+t("soon")+'</div>';
   tr.innerHTML=html;
   $("sagaTitle").textContent=t("chapter");$("sagaStars").textContent=totalStars()+"/"+(3*n);
@@ -702,21 +708,26 @@ cv.addEventListener("pointercancel",function(){V.pending=null;V.press=null;refre
 
 /* ============ RENDER ============ */
 function rr(x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();}
+// the ground never moves during a stage: painted once per stage and size from the Dawn Map Lib tiles, then copied each frame
+var ground={cv:document.createElement("canvas"),st:null,size:""};
+function groundLayer(){
+  var key=cs+"x"+dpr;if(ground.st===G.st&&ground.size===key)return ground.cv;
+  ground.st=G.st;ground.size=key;ground.cv.width=cv.width;ground.cv.height=cv.height;
+  var g=ground.cv.getContext("2d");g.setTransform(dpr,0,0,dpr,0,0);
+  for(var r=0;r<G.rows;r++)for(var c=0;c<G.cols;c++){
+    var k=c+","+r,ter=G.terrain[k],onP=G.onPath[k];
+    DM.drawTile(g,ter||(onP?"path":"jadesoil"),P(c),P(r),cs,{seed:G.st.n,c:c,r:r});
+    if(!ter&&!onP&&(c+r)%2){g.fillStyle="rgba(0,0,0,.14)";g.fillRect(P(c),P(r),cs,cs);} // the build grid stays readable
+    if(ter)DG.draw(g,DM.TERRAIN[ter].glyph,P(c+0.5),P(r+0.5),cs*(ter==="rock"?0.8:0.62),{color:DM.TERRAIN[ter].palette[1],alpha:ter==="rock"?0.9:0.5});
+  }
+  return ground.cv;
+}
 function draw(){
   ctx.setTransform(dpr,0,0,dpr,0,0);
   var Wp=P(G.cols),Hp=P(G.rows);
   ctx.clearRect(0,0,Wp,Hp);ctx.save();
   if(V.shake>0)ctx.translate((Math.random()-0.5)*V.shake,(Math.random()-0.5)*V.shake);
-  // ground: Dawn Map Lib palette per terrain
-  for(var r=0;r<G.rows;r++)for(var c=0;c<G.cols;c++){
-    var k=c+","+r,ter=G.terrain[k],onP=G.onPath[k];
-    if(ter==="water"){ctx.fillStyle="#1d4a63";}
-    else if(onP){ctx.fillStyle="#4a3a22";}
-    else if(ter){ctx.fillStyle=DM.TERRAIN[ter].palette[0];}
-    else ctx.fillStyle=((c+r)%2)?"#182720":"#1b2c23";
-    ctx.fillRect(P(c),P(r),cs+0.5,cs+0.5);
-    if(ter)DG.draw(ctx,"terrain-"+ter,P(c+0.5),P(r+0.5),cs*(ter==="rock"?0.8:0.62),{color:DM.TERRAIN[ter].palette[1],alpha:ter==="rock"?0.9:0.4});
-  }
+  ctx.drawImage(groundLayer(),0,0,Wp,Hp);
   ctx.strokeStyle="rgba(109,87,48,.9)";ctx.lineWidth=Math.max(1.5,cs/18);ctx.setLineDash([cs/6,cs/7]);ctx.lineDashOffset=-V.time*cs*0.4;ctx.beginPath();
   G.st.pts.forEach(function(p,i){var x=P(p[0]+0.5),y=P(p[1]+0.5);i?ctx.lineTo(x,y):ctx.moveTo(x,y);});ctx.stroke();ctx.setLineDash([]);
   // entrance (paw) + gate

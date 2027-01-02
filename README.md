@@ -17,7 +17,7 @@ Baseline commit = 2026-11-30 線上網站的 byte-identical 快照。
 
 - `index.html` — 頁面：HUD、棋盤、tray、saga map、選單（語言、analytics opt-out、兌換碼）。
 - `engine.js` — 規則、平衡及 stage generator（不涉 DOM）。Stage 即資料：Dawn Map Lib 路線 template × Dawn Glyph 角色名冊 × 難度參數，設計容量為 500 個 stage；第 1 章（20 個 stage）已可遊玩。
-- 共用 lib，以 URL 載入，絕不複製：`https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js`（怪物／塔／地形／UI glyph）及 `https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js`（地形含義 + 路線 template）。來源：`hectorchanht/dawn-studio` → `lib/`。
+- 共用 lib，以 URL 載入，絕不複製：`https://dawnstudio.app/lib/dawn-glyph/v1/dawn-glyph.js`（怪物／塔／地形／UI glyph）及 `https://dawnstudio.app/lib/dawn-map/v1/dawn-map.js`（地形含義及其套用、地面 tile、wave 詳情的 glyph + 數字 pill、saga 地圖的關卡縮圖、路線 template；本遊戲只保留自己的數字 `TERRAIN_TUNING`）。來源：`hectorchanht/dawn-studio` → `lib/`。
 
 ## GAME FOCUS LOCK + 難度（2026-12-07）
 

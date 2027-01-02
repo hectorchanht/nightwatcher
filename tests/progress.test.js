@@ -17,7 +17,8 @@ const DawnMap = {
   TERRAIN: Object.fromEntries(["water", "highland", "rock"].map(k => [k, { build: k === "highland", palette: ["#000", "#111"], names: { en: k } }])),
   rng: seed => { let s = (seed >>> 0) % 2147483646 + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; },
   route: (_t, cols, rows) => [[0, rows >> 1], [cols - 1, rows >> 1]],
-  cells: ([a, b]) => { const out = []; for (let c = a[0]; c <= b[0]; c++) for (let r = a[1]; r <= b[1]; r++) out.push([c, r]); return out; }
+  cells: ([a, b]) => { const out = []; for (let c = a[0]; c <= b[0]; c++) for (let r = a[1]; r <= b[1]; r++) out.push([c, r]); return out; },
+  onUnit: () => ({ speedMul: 1 }), groundsOf: () => [], name: k => k, pill: () => "", legend: () => "", preview: () => "" // the drawing half: qc.js looks at the real one
 };
 // a stub element: remembers what the page sets, answers every other call with nothing
 function element(id) {

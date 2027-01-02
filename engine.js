@@ -182,7 +182,7 @@
     function end(win) { G.over = true; G.phase = win ? "won" : "lost"; emit("end", win); }
     function speedOf(m) {
       var base = MONS[m.type].speed * SPEED * (st.speedMul || 1), p = G.posAt(m.dist), k = Math.floor(p.x) + "," + Math.floor(p.y), mul = 1;
-      if (G.terrain[k] === "water") mul = MONS[m.type].aquatic ? TERRAIN_TUNING.water.aquaticSpeedMul : TERRAIN_TUNING.water.groundSpeedMul;
+      if (G.terrain[k]) mul = M.onUnit(G.terrain[k], TERRAIN_TUNING, MONS[m.type]).speedMul;
       return base * mul * (m.slowT > 0 ? 1 - m.slowF : 1);
     }
     function hit(m, pr, primary) {
